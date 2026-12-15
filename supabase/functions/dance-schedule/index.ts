@@ -205,7 +205,7 @@ type Read =
   | { id: string; gid: string; title: string; url: string; error: string };
 
 /** 1枚読む。失敗しても投げずに、理由を返す（ほかのシートは読めるように） */
-async function readSheet(entry: Entry, todayYmd: string): Promise<Read> {
+export async function readSheet(entry: Entry, todayYmd: string): Promise<Read> {
   const base = { id: entry.id, gid: entry.gid || '', title: entry.title || '', url: editUrl(entry.id, entry.gid || '') };
   const get = (u: string) => fetch(u, { redirect: 'follow', signal: AbortSignal.timeout(12000) });
   try {
@@ -255,7 +255,9 @@ function summary(r: Read, entry?: Entry) {
   };
 }
 
-Deno.serve(async (req) => {
+// ical-feed から読み取り部品だけを借りられるよう、直接起動された
+// ときだけサーバーを立てる（import されたときは立てない）
+if (import.meta.main) Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
 
   // 1. 呼び出した本人を確かめる
