@@ -6,7 +6,7 @@
     <!-- maximum-scale は外しました。拡大できないと読めない人がいるためです -->
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="description" content="ふたりの写真・メッセージ・予定をひとつにまとめる場所">
-    <meta name="theme-color" content="#ff9a9e">
+    <meta name="theme-color" content="#ffffff">
     <title>Our Memories</title>
 
     <link rel="icon" href="/loveeeee/icon.png">
@@ -22,21 +22,28 @@
     <div id="authScreen" class="auth-screen" style="display:none;">
         <div class="auth-card">
             <div id="loginUI">
+                <img class="auth-icon" src="/loveeeee/icon.png" alt="" width="72" height="72">
                 <h2>Our Memories</h2>
                 <p class="auth-sub">ログインしてはじめる</p>
-                <label class="sr-only" for="email">メールアドレス</label>
-                <input id="email" type="email" autocomplete="email" placeholder="メールアドレス">
-                <label class="sr-only" for="password">パスワード</label>
-                <input id="password" type="password" autocomplete="current-password" placeholder="パスワード">
+                <div class="auth-field">
+                    <label for="email">メールアドレス</label>
+                    <input id="email" type="email" autocomplete="email" placeholder="you@example.com">
+                </div>
+                <div class="auth-field">
+                    <label for="password">パスワード</label>
+                    <input id="password" type="password" autocomplete="current-password" placeholder="パスワード">
+                </div>
                 <button id="loginBtn" class="btn-primary" data-action="auth:signin">ログイン</button>
-                <button id="signupBtn" class="btn-secondary" data-action="auth:signup">新しく登録する</button>
+                <button id="signupBtn" class="auth-text-btn" data-action="auth:signup">新しく登録する</button>
             </div>
 
             <div id="nameSetup" style="display:none;">
                 <h2>はじめまして</h2>
                 <p class="auth-sub">表示する名前を決めてください</p>
-                <label class="sr-only" for="firstNameInput">名前</label>
-                <input id="firstNameInput" autocomplete="nickname" placeholder="名前">
+                <div class="auth-field">
+                    <label for="firstNameInput">名前</label>
+                    <input id="firstNameInput" autocomplete="nickname" placeholder="名前">
+                </div>
                 <button id="startBtn" class="btn-primary" data-action="auth:name">はじめる</button>
             </div>
 
@@ -52,6 +59,7 @@
 
     <div id="splashScreen" class="splash-screen">
         <div class="splash-content">
+            <img class="auth-icon" src="/loveeeee/icon.png" alt="" width="72" height="72">
             <h1>Our Memories</h1>
             <p>読み込んでいます</p>
         </div>
@@ -59,132 +67,198 @@
 
     <!-- ===================== ヘッダー ===================== -->
     <header>
-        <button class="header-btn left" data-action="game:open" aria-label="お絵かきゲームを開く">☰</button>
-        <span class="header-title">Our Memories</span>
-        <button class="header-btn right" data-action="app:reload">更新</button>
+        <span class="header-title" id="headerTitle">ホーム</span>
+        <button class="love-float-btn love-header-btn" data-action="love:send" aria-label="ハートを送る">
+            <span class="love-icon" aria-hidden="true">♥</span>
+            <span id="loveCountDisplay" class="love-count-badge">0</span>
+        </button>
     </header>
 
-    <!-- ===================== ホーム ===================== -->
+    <!-- ===================== メイン（下部タブで切り替え） ===================== -->
     <main id="homeScreen">
         <div class="container">
 
-            <section class="card" id="weatherCard">
-                <div class="card-header-actions">
-                    <h2>🌤️ 天気</h2>
-                    <button class="btn-round" data-action="weather:refresh" aria-label="天気を読み込み直す">🔄</button>
-                </div>
-                <div id="weatherContainer" class="weather-box">
-                    <div class="loading-pulse">天気を読み込み中…</div>
-                </div>
-            </section>
-
-            <section class="card cal-card" id="calendarCard">
-                <div class="card-header-actions">
-                    <h2>📅 カレンダー
-                        <button id="calNewBadge" class="new-badge" hidden data-action="badge:dismiss">新着</button>
-                    </h2>
-                    <div class="cal-head-tools">
-                        <button class="cal-icon-btn" data-action="cal:search" aria-label="予定を検索">🔍</button>
-                        <button class="cal-icon-btn" id="calFsBtn" data-action="cal:fullscreen" aria-label="全画面にする">⛶</button>
-                        <button class="btn-round" data-action="cal:add" aria-label="予定を追加">＋</button>
+            <!-- ホーム -->
+            <div data-tab-panel="home" id="panel-home" role="tabpanel" aria-labelledby="tab-home">
+                <section class="card today-card" id="todayCard" hidden>
+                    <div class="card-header-actions">
+                        <h2>今日の1枚</h2>
                     </div>
-                </div>
-                <div id="calendarContainer"></div>
-            </section>
+                    <div id="todayPhotoContainer"></div>
+                </section>
 
-            <!-- スプレッドシートから読んだダンスの練習場所（dance.js） -->
-            <section class="card" id="danceCard" hidden>
-                <div class="card-header-actions">
-                    <h2>💃 次の練習</h2>
-                </div>
-                <div id="danceContainer"></div>
-                <button type="button" class="dance-toggle" id="danceSheetsBtn" aria-expanded="false"
-                    aria-controls="dancePanelBox">📄 スプレッドシート ▾</button>
-                <div id="dancePanelBox"></div>
-            </section>
+                <section class="card weather-strip-card" id="weatherCard" aria-label="天気">
+                    <div id="weatherContainer" class="weather-box">
+                        <div class="skeleton" aria-hidden="true"><span class="sk-line sk-w60"></span></div>
+                        <span class="sr-only">天気を読み込み中</span>
+                    </div>
+                    <button class="weather-refresh" data-action="weather:refresh" aria-label="天気を更新">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5"/></svg>
+                        <span>更新</span>
+                    </button>
+                </section>
 
-            <section class="card">
-                <div class="card-header-actions">
-                    <h2>📸 共有ギャラリー
+                <section class="card countdown-container">
+                    <div class="countdown-item">いっしょに <span id="anniversaryDays" class="countdown-number">-</span> 日目</div>
+                    <div id="anniversaryList">
+                        <div class="skeleton" aria-hidden="true"><span class="sk-line sk-w70"></span><span class="sk-line sk-w45"></span></div>
+                    </div>
+                    <button class="anniv-add" data-action="anniv:open">＋ 記念日を追加</button>
+                </section>
+            </div>
+
+            <!-- 写真 -->
+            <div data-tab-panel="photos" id="panel-photos" role="tabpanel" aria-labelledby="tab-photos" hidden>
+                <section class="card">
+                    <div class="card-header-actions">
+                        <h2 class="sr-only">写真</h2>
                         <button id="galleryNewBadge" class="new-badge" hidden data-action="badge:dismiss">新着</button>
-                    </h2>
-                    <button class="btn-round" id="uploadBtn" data-action="photo:pick" aria-label="写真を追加">＋</button>
-                </div>
-                <div class="gallery-wrap">
-                    <div class="loading-overlay" id="uploadLoading">アップロード中…</div>
-                    <div class="gallery-grid" id="galleryGrid">
-                        <div class="loading-pulse">写真を読み込み中…</div>
+                        <button class="btn-round" id="uploadBtn" data-action="photo:pick" aria-label="写真を追加">＋</button>
                     </div>
-                </div>
-                <label class="sr-only" for="photoUpload">写真を選ぶ</label>
-                <input type="file" id="photoUpload" accept="image/*" multiple hidden
-                    data-action-change="photo:upload">
-            </section>
+                    <div class="photo-search">
+                        <label class="sr-only" for="photoSearchInput">写真を検索</label>
+                        <input type="search" id="photoSearchInput" placeholder="日付・名前で検索"
+                            autocomplete="off" enterkeyhint="search">
+                        <button type="button" id="photoSearchClearBtn" class="photo-search-clear" data-action="photo:searchClear"
+                            aria-label="検索をクリア" hidden>
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+                        </button>
+                    </div>
+                    <p class="photo-search-count" id="photoSearchCount" aria-live="polite"></p>
+                    <div class="gallery-wrap">
+                        <div class="loading-overlay" id="uploadLoading">アップロード中…</div>
+                        <div class="gallery-timeline" id="galleryGrid">
+                            <div class="skeleton skeleton-grid" aria-hidden="true">
+                                <span class="sk-tile"></span><span class="sk-tile"></span><span class="sk-tile"></span>
+                                <span class="sk-tile"></span><span class="sk-tile"></span><span class="sk-tile"></span>
+                            </div>
+                            <span class="sr-only">写真を読み込み中</span>
+                        </div>
+                    </div>
+                    <label class="sr-only" for="photoUpload">写真を選ぶ</label>
+                    <input type="file" id="photoUpload" accept="image/*" multiple hidden
+                        data-action-change="photo:upload">
+                </section>
+            </div>
 
-            <section class="card">
-                <div class="card-header-actions">
-                    <h2>🍽 お店リスト
-                        <button id="shopNewBadge" class="new-badge" hidden data-action="badge:dismiss">新着</button>
-                    </h2>
-                    <button class="btn-round" data-action="shop:open" aria-label="お店を追加">＋</button>
-                </div>
-                <div id="shopListContainer">
-                    <div class="loading-pulse">読み込み中…</div>
-                </div>
-            </section>
+            <!-- 予定 -->
+            <div data-tab-panel="schedule" id="panel-schedule" role="tabpanel" aria-labelledby="tab-schedule" hidden>
+                <!-- 次の練習（dance.js）。ふだんは1行ストリップ、タップで詳細とシート登録 -->
+                <section class="dance-strip-card" id="danceCard" hidden>
+                    <div id="danceContainer">
+                        <div class="skeleton" aria-hidden="true"><span class="sk-line sk-w70"></span></div>
+                    </div>
+                    <button type="button" class="dance-toggle" id="danceSheetsBtn" aria-expanded="false"
+                        aria-controls="dancePanelBox">スプレッドシート ▾</button>
+                    <div id="dancePanelBox"></div>
+                </section>
 
-            <section class="card">
-                <div class="card-header-actions">
-                    <h2>💌 メッセージ
-                        <button id="diaryNewBadge" class="new-badge" hidden data-action="badge:dismiss">新着</button>
-                    </h2>
-                    <button class="btn-round" data-action="chat:open" aria-label="メッセージを書く">＋</button>
-                </div>
-                <div id="diaryListContainer" class="chat">
-                    <div class="loading-pulse">読み込み中…</div>
-                </div>
-            </section>
+                <section class="cal-card" id="calendarCard">
+                    <button id="calNewBadge" class="new-badge cal-new-badge" hidden data-action="badge:dismiss">新着</button>
+                    <div class="cal-head-tools">
+                        <button class="cal-icon-btn" data-action="cal:search" aria-label="予定を検索">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg>
+                        </button>
+                        <button class="cal-icon-btn" data-action="cal:add" aria-label="予定を追加">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+                        </button>
+                    </div>
+                    <div id="calendarContainer">
+                        <div class="skeleton cal-skeleton" aria-hidden="true">
+                            <span class="sk-line sk-w45"></span><span class="sk-line"></span>
+                            <span class="sk-line"></span><span class="sk-line sk-w70"></span>
+                        </div>
+                        <span class="sr-only">カレンダーを読み込み中</span>
+                    </div>
+                </section>
+            </div>
 
-            <section class="card">
-                <div class="card-header-actions">
-                    <h2>🎤 ボイスメッセージ
-                        <button id="voiceNewBadge" class="new-badge" hidden data-action="badge:dismiss">新着</button>
-                    </h2>
-                </div>
-                <div id="voiceListContainer" class="diary-container">
-                    <div class="loading-pulse">読み込み中…</div>
-                </div>
-                <div class="record-box">
-                    <button id="recordBtn" class="record-btn" data-action="voice:toggle" aria-label="録音する">🎤</button>
-                    <div id="recordStatus" class="record-status">タップして録音（最長90秒）</div>
-                </div>
-            </section>
+            <!-- メッセージ（テキスト＋ボイス統合タイムライン） -->
+            <div data-tab-panel="messages" id="panel-messages" role="tabpanel" aria-labelledby="tab-messages" hidden>
+                <section class="messages-shell" aria-label="メッセージ">
+                    <div class="messages-head">
+                        <h2 class="sr-only">メッセージ</h2>
+                        <span class="messages-badges">
+                            <button id="diaryNewBadge" class="new-badge" hidden data-action="badge:dismiss">新着</button>
+                            <button id="voiceNewBadge" class="new-badge" hidden data-action="badge:dismiss">新着</button>
+                        </span>
+                        <span class="chat-head-sub" id="chatHeadCount"></span>
+                    </div>
+                    <!-- 既存 chatScreen の描画・入力をタブ内に埋め込む -->
+                    <div id="chatScreen" class="chat-screen chat-embedded open">
+                        <div class="chat-scroll" id="chatScroll">
+                            <div class="chat" id="chatList">
+                                <div class="skeleton" aria-hidden="true">
+                                    <span class="sk-line sk-w60"></span><span class="sk-line sk-w45 sk-right"></span>
+                                    <span class="sk-line sk-w70"></span>
+                                </div>
+                                <span class="sr-only">メッセージを読み込み中</span>
+                            </div>
+                        </div>
+                        <div id="recordStatus" class="record-status" role="status" aria-live="polite" hidden></div>
+                        <div class="chat-input">
+                            <button id="recordBtn" class="chat-mic-btn" data-action="voice:toggle" aria-label="録音する">
+                                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+                            </button>
+                            <label class="sr-only" for="chatInput">メッセージ</label>
+                            <textarea id="chatInput" rows="1" placeholder="メッセージを書く"></textarea>
+                            <button class="chat-send" id="chatSend" data-action="chat:send">送信</button>
+                        </div>
+                    </div>
+                </section>
+            </div>
 
-            <section class="card" id="notifyCard">
-                <div class="card-header-actions">
-                    <h2>🔔 通知</h2>
-                </div>
-                <p class="section-note">
-                    オンにすると、相手が写真やメッセージを追加したときにお知らせが届きます。
-                </p>
-                <button id="pushBtn" class="btn-wide" data-action="push:enable">🔔 通知をオンにする</button>
-            </section>
+            <!-- その他 -->
+            <div data-tab-panel="more" id="panel-more" role="tabpanel" aria-labelledby="tab-more" hidden>
+                <section class="card list-card" aria-label="メニュー">
+                    <button type="button" class="list-row" data-action="game:open">
+                        <span class="list-row-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24"><path d="M7 8h10a5 5 0 0 1 5 5v1a3.5 3.5 0 0 1-6.2 2.2L14.5 15h-5L8.2 16.2A3.5 3.5 0 0 1 2 14v-1a5 5 0 0 1 5-5Z"/><path d="M7.5 11v4M5.5 13h4"/><circle cx="16" cy="11.5" r=".6"/><circle cx="18.2" cy="13.7" r=".6"/></svg>
+                        </span>
+                        <span class="list-row-main">
+                            <span class="list-row-title">お絵かきゲーム</span>
+                            <span class="list-row-sub">ふたりで遊ぶ伝言ゲーム</span>
+                        </span>
+                        <span class="list-row-chevron" aria-hidden="true">›</span>
+                    </button>
+                    <div class="list-row list-row-static" id="notifyCard">
+                        <span class="list-row-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24"><path d="M18 16v-5a6 6 0 1 0-12 0v5l-2 3h16Z"/><path d="M10 21a2.2 2.2 0 0 0 4 0"/></svg>
+                        </span>
+                        <span class="list-row-main">
+                            <span class="list-row-title">通知</span>
+                            <span class="list-row-sub" id="pushStatus">相手の追加をお知らせします</span>
+                        </span>
+                        <button type="button" id="pushBtn" class="push-switch" role="switch" aria-checked="false"
+                            aria-label="通知" data-action="push:enable"><span class="push-switch-knob" aria-hidden="true"></span></button>
+                    </div>
+                </section>
 
-            <section class="card countdown-container">
-                <div class="countdown-item">いっしょに <span id="anniversaryDays" class="countdown-number">-</span> 日目</div>
-                <div id="anniversaryList"></div>
-                <button class="anniv-add" data-action="anniv:open">＋ 記念日を追加</button>
-            </section>
+                <section class="card">
+                    <div class="card-header-actions">
+                        <h2>お店リスト
+                            <button id="shopNewBadge" class="new-badge" hidden data-action="badge:dismiss">新着</button>
+                        </h2>
+                        <button class="btn-round" data-action="shop:open" aria-label="お店を追加">＋</button>
+                    </div>
+                    <div id="shopListContainer">
+                        <div class="skeleton" aria-hidden="true">
+                            <span class="sk-line sk-w60"></span><span class="sk-line sk-w45"></span><span class="sk-line sk-w70"></span>
+                        </div>
+                        <span class="sr-only">お店リストを読み込み中</span>
+                    </div>
+                </section>
+            </div>
 
         </div>
     </main>
 
     <!-- ===================== お絵かきゲーム ===================== -->
     <div id="gameScreen" style="display:none;">
-        <button class="game-home" data-action="game:home" aria-label="ホームにもどる">🏠</button>
+        <button class="game-home" data-action="game:home" aria-label="ホームにもどる">← 戻る</button>
         <div class="card">
             <div class="card-header-actions">
-                <h2>🎨 お絵かき伝言ゲーム</h2>
+                <h2>お絵かき伝言ゲーム</h2>
             </div>
 
             <div id="gameStartScreen">
@@ -196,7 +270,7 @@
             </div>
 
             <div id="waitingScreen" style="display:none;" class="game-waiting">
-                <div class="game-waiting-icon" aria-hidden="true">⏳</div>
+                <div class="game-waiting-icon" aria-hidden="true">…</div>
                 <p id="waitingText">相手が来るのを待っています…</p>
                 <button class="btn-wide" data-action="game:leave">やめる</button>
             </div>
@@ -224,7 +298,7 @@
 
             <div id="guesserScreen" style="display:none;">
                 <div class="game-bar">
-                    <p class="game-label">👀 相手が描いています</p>
+                    <p class="game-label">相手が描いています</p>
                     <div class="game-clock">
                         <span class="game-label">残り</span>
                         <strong id="gameTimerGuesser">30秒</strong>
@@ -238,25 +312,6 @@
                 </div>
                 <button class="btn-wide" data-action="game:leave">終わる</button>
             </div>
-        </div>
-    </div>
-
-    <!-- ===================== 会話の専用画面 ===================== -->
-    <div id="chatScreen" class="chat-screen" role="dialog" aria-modal="true" aria-labelledby="chatHeadTitle">
-        <div class="chat-head">
-            <button class="chat-back" data-action="chat:close" aria-label="ホームにもどる">←</button>
-            <span class="chat-head-title" id="chatHeadTitle">メッセージ</span>
-            <span class="chat-head-sub" id="chatHeadCount"></span>
-        </div>
-
-        <div class="chat-scroll" id="chatScroll">
-            <div class="chat" id="chatList"></div>
-        </div>
-
-        <div class="chat-input">
-            <label class="sr-only" for="chatInput">メッセージ</label>
-            <textarea id="chatInput" rows="1" placeholder="メッセージを書く"></textarea>
-            <button class="chat-send" id="chatSend" data-action="chat:send">送信</button>
         </div>
     </div>
 
@@ -293,9 +348,9 @@
             <div class="input-group">
                 <label for="annivTypeInput">種類</label>
                 <select id="annivTypeInput">
-                    <option value="anniversary">📅 毎年の記念日</option>
-                    <option value="birthday">🎂 誕生日</option>
-                    <option value="countdown">⏰ カウントダウン（1回だけ）</option>
+                    <option value="anniversary">毎年の記念日</option>
+                    <option value="birthday">誕生日</option>
+                    <option value="countdown">カウントダウン（1回だけ）</option>
                 </select>
             </div>
             <div class="modal-actions">
@@ -467,7 +522,7 @@
     </div>
 
     <div id="calPhotoViewer" class="cal-photo-viewer" data-action="cal:photoClose">
-        <img id="calPhotoViewerImg" src="" alt="予定の写真" data-stop>
+        <img id="calPhotoViewerImg" src="" alt="予定の写真" decoding="async" data-stop>
         <div class="cal-pv-top" data-stop>
             <span id="calPhotoViewerCount"></span>
             <div>
@@ -484,7 +539,7 @@
     <!-- 写真ビューア -->
     <div id="photoViewer" class="photo-viewer">
         <div class="photo-viewer-bg" data-action="photo:close"></div>
-        <img id="viewerImg" src="" alt="写真" data-stop>
+        <img id="viewerImg" src="" alt="写真" decoding="async" data-stop>
         <div class="photo-viewer-top">
             <button data-action="photo:delete" class="danger">削除</button>
             <button data-action="photo:close" aria-label="閉じる">✕</button>
@@ -496,10 +551,38 @@
     <!-- ===================== 常に出ているもの ===================== -->
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-    <button class="love-float-btn" data-action="love:send" aria-label="ハートを送る">
-        <span class="love-icon" aria-hidden="true">🤍</span>
-        <span id="loveCountDisplay" class="love-count-badge">0</span>
-    </button>
+    <!-- ===================== 下部タブ ===================== -->
+    <nav class="tab-bar" role="tablist" aria-label="メインメニュー">
+        <button type="button" class="tab-btn is-active" id="tab-home" role="tab" data-action="tab:show" data-arg="home"
+            aria-selected="true" aria-controls="panel-home">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11.5 12 4l8 7.5V20a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1Z"/></svg>
+            <span>ホーム</span>
+        </button>
+        <button type="button" class="tab-btn" id="tab-photos" role="tab" data-action="tab:show" data-arg="photos"
+            aria-selected="false" aria-controls="panel-photos">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="2.5"/><circle cx="9" cy="10" r="1.8"/><path d="m5 17.5 4.5-4.5 3 3 2.5-2.5 4 4"/></svg>
+            <span>写真</span>
+            <span class="tab-dot" id="tabBadge-photos" hidden aria-label="新着あり"></span>
+        </button>
+        <button type="button" class="tab-btn" id="tab-schedule" role="tab" data-action="tab:show" data-arg="schedule"
+            aria-selected="false" aria-controls="panel-schedule">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>
+            <span>予定</span>
+            <span class="tab-dot" id="tabBadge-schedule" hidden aria-label="新着あり"></span>
+        </button>
+        <button type="button" class="tab-btn" id="tab-messages" role="tab" data-action="tab:show" data-arg="messages"
+            aria-selected="false" aria-controls="panel-messages">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4h13A1.5 1.5 0 0 1 20 5.5v9A1.5 1.5 0 0 1 18.5 16H9l-5 4Z"/></svg>
+            <span>メッセージ</span>
+            <span class="tab-dot" id="tabBadge-messages" hidden aria-label="新着あり"></span>
+        </button>
+        <button type="button" class="tab-btn" id="tab-more" role="tab" data-action="tab:show" data-arg="more"
+            aria-selected="false" aria-controls="panel-more">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>
+            <span>その他</span>
+            <span class="tab-dot" id="tabBadge-more" hidden aria-label="新着あり"></span>
+        </button>
+    </nav>
 
     <script type="module" src="/loveeeee/js/main.js"></script>
 </body>

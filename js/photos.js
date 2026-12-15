@@ -13,6 +13,7 @@ import { state, addPhotos, removePhoto, on } from './data.js';
 import { $, el, clear, emptyState, showToast, showError, confirmDialog, formatDate } from './util.js';
 import { registerActions } from './actions.js';
 import { notifyPartner } from './push.js';
+import { photoSearchLabel } from './timeline.js';
 
 /* ------------------------------------------------------------
    URL
@@ -162,12 +163,20 @@ async function onPick(_arg, _event, input) {
 }
 
 /* ------------------------------------------------------------
-   表示
+   表示（日付グループのタイムライン＋検索＋段階表示）
+
+   ・写真は新しい順（state.photos の並びのまま）を日付で束ねます
+   ・検索は日付の書き方いろいろ（2025年3月 / 2025/03 / 3月5日）と
+     投稿者名、将来 caption 等が増えたときの本文を対象にします
+   ・一度に出すのは GALLERY_PREVIEW 枚まで。「もっと見る」で足します。
+     画像自体は loading=lazy / decoding=async なので、
+     画面外の写真は読みにいきません
    ------------------------------------------------------------ */
-let expanded = false;
+let visibleCount = GALLERY_PREVIEW;
+let searchQuery = '';
 
 function makeImg(photo, className) {
-  return el('img', {
+  const props = {
     class: className,
     src: thumbUrl(photo),
     alt: photo.author_name ? `${photo.author_name}の写真` : '思い出の写真',
@@ -175,32 +184,220 @@ function makeImg(photo, className) {
     decoding: 'async',
     'data-action': 'photo:open',
     'data-arg': photo.id
+  };
+  // 実寸が分かっている写真は場所を先に確保して、読み込み時のガタつきを減らす
+  if (photo.w && photo.h) { props.width = photo.w; props.height = photo.h; }
+  return el('img', props);
+}
+
+const PAD2 = n => String(n).padStart(2, '0');
+const WEEKDAYS = ['日', '月', '火', '水', '木', '金', '土'];
+
+function photoDate(photo) {
+  const d = new Date(photo.created_at);
+  return isNaN(d) ? null : d;
+}
+
+function dayKeyOf(d) {
+  return `${d.getFullYear()}-${PAD2(d.getMonth() + 1)}-${PAD2(d.getDate())}`;
+}
+
+/** 検索対象の文字列。日付は人が書きそうな形を全部入れておく */
+function searchHaystack(photo) {
+  const parts = [photo.author_name, photo.caption, photo.title, photo.note, photo.name];
+  const d = photoDate(photo);
+  if (d) {
+    const y = d.getFullYear(), m = d.getMonth() + 1, day = d.getDate();
+    parts.push(
+      `${y}年${m}月${day}日`, `${y}年${m}月`, `${m}月${day}日`,
+      `${y}/${PAD2(m)}/${PAD2(day)}`, `${y}-${PAD2(m)}-${PAD2(day)}`,
+      `${y}/${m}/${day}`, `${y}.${PAD2(m)}.${PAD2(day)}`,
+      `${y}`, `${WEEKDAYS[d.getDay()]}曜日`
+    );
+  }
+  return parts.filter(Boolean).join(' ').toLowerCase();
+}
+
+function filteredPhotos() {
+  const tokens = searchQuery.toLowerCase().split(/\s+/).filter(Boolean);
+  if (!tokens.length) return state.photos;
+  return state.photos.filter(photo => {
+    const hay = searchHaystack(photo);
+    return tokens.every(token => hay.includes(token));
   });
 }
 
 export function renderGallery() {
+  renderTodayPhoto();
+
   const grid = $('galleryGrid');
   if (!grid) return;
   clear(grid);
 
   const photos = state.photos;
+  const filtered = filteredPhotos();
+
+  const count = $('photoSearchCount');
+  if (count) count.textContent = photoSearchLabel(searchQuery, filtered.length, photos.length);
+  syncSearchClear();
+
   if (!photos.length) {
     grid.appendChild(emptyState('まだ写真がありません。\n右上の＋から追加してみてください'));
     return;
   }
-
-  const shown = expanded ? photos : photos.slice(0, GALLERY_PREVIEW);
-  shown.forEach(p => grid.appendChild(makeImg(p, '')));
-
-  if (photos.length > GALLERY_PREVIEW) {
-    grid.appendChild(el('div', { class: 'gallery-foot' }, [
-      el('button', {
-        class: expanded ? 'gallery-sub-btn' : 'gallery-main-btn',
-        text: expanded ? '閉じる' : `すべて見る（${photos.length}枚）`,
-        onclick: () => { expanded = !expanded; renderGallery(); }
-      })
-    ]));
+  if (!filtered.length) {
+    grid.appendChild(emptyState('見つかりませんでした。\n日付や名前を変えて探してみてください'));
+    return;
   }
+
+  const shown = filtered.slice(0, visibleCount);
+
+  // 日ごとの総数（段階表示で途中までしか出ていない日も、総数を出す）
+  const dayTotals = new Map();
+  for (const photo of filtered) {
+    const d = photoDate(photo);
+    const key = d ? dayKeyOf(d) : 'unknown';
+    dayTotals.set(key, (dayTotals.get(key) || 0) + 1);
+  }
+
+  // 日付ごとに束ねる（並びは新しい順のまま）
+  let group = null;
+  let groupGrid = null;
+  let groupKey = null;
+  let groupCount = null;
+  let inGroup = 0;
+
+  for (const photo of shown) {
+    const d = photoDate(photo);
+    const key = d ? dayKeyOf(d) : 'unknown';
+    if (key !== groupKey) {
+      groupKey = key;
+      inGroup = 0;
+      groupCount = el('span', { class: 'gallery-day-count' });
+      const label = d
+        ? `${formatDate(photo.created_at)}（${WEEKDAYS[d.getDay()]}）`
+        : '日付不明';
+      groupGrid = el('div', { class: 'gallery-grid' });
+      group = el('section', { class: 'gallery-day' }, [
+        el('h3', { class: 'gallery-day-head' }, [
+          el('span', { text: label }),
+          groupCount
+        ]),
+        groupGrid
+      ]);
+      grid.appendChild(group);
+    }
+    inGroup++;
+    groupCount.textContent = `${dayTotals.get(key)}枚`;
+    groupGrid.appendChild(makeImg(photo, ''));
+  }
+
+  const remaining = filtered.length - shown.length;
+  if (remaining > 0 || visibleCount > GALLERY_PREVIEW) {
+    const buttons = [];
+    if (remaining > 0) {
+      buttons.push(el('button', {
+        class: 'gallery-main-btn',
+        text: `もっと見る（残り${remaining}枚）`,
+        onclick: () => { visibleCount += GALLERY_PREVIEW; renderGallery(); }
+      }));
+    }
+    if (visibleCount > GALLERY_PREVIEW) {
+      buttons.push(el('button', {
+        class: 'gallery-sub-btn',
+        text: '折りたたむ',
+        onclick: () => { visibleCount = GALLERY_PREVIEW; renderGallery(); }
+      }));
+    }
+    grid.appendChild(el('div', { class: 'gallery-foot' }, buttons));
+  }
+}
+
+/* クリア（×）は入力があるときだけ出す */
+function syncSearchClear() {
+  const btn = $('photoSearchClearBtn');
+  const input = $('photoSearchInput');
+  if (btn) btn.hidden = !(input && input.value);
+}
+
+/* ------------------------------------------------------------
+   今日の1枚（ホーム上部）
+
+   「○年前の今日」を最優先し、無ければ今日の写真、
+   それも無ければ日付で決まる1枚（同じ日は同じ写真）を出します。
+   DB の追加項目は要りません。写真が無ければカードごと出しません。
+   ------------------------------------------------------------ */
+export function pickTodayPhoto(photos, now = new Date()) {
+  const valid = (photos || [])
+    .map(photo => ({ photo, date: photoDate(photo) }))
+    .filter(x => x.date);
+  if (!valid.length) return null;
+
+  const sameDay = valid.filter(x =>
+    x.date.getMonth() === now.getMonth() && x.date.getDate() === now.getDate());
+
+  const pastYears = sameDay
+    .filter(x => x.date.getFullYear() < now.getFullYear())
+    .sort((a, b) => b.date - a.date);
+  if (pastYears.length) {
+    const picked = pastYears[0];
+    return { photo: picked.photo, label: `${now.getFullYear() - picked.date.getFullYear()}年前の今日` };
+  }
+
+  const today = sameDay
+    .filter(x => x.date.getFullYear() === now.getFullYear())
+    .sort((a, b) => b.date - a.date);
+  if (today.length) return { photo: today[0].photo, label: '今日の1枚' };
+
+  // 日付を種にした決定的な選び方。描き直すたびに変わらない
+  const seedText = dayKeyOf(now);
+  let seed = 0;
+  for (const ch of seedText) seed = (seed * 31 + ch.charCodeAt(0)) >>> 0;
+  const sorted = [...valid].sort((a, b) => b.date - a.date);
+  return { photo: sorted[seed % sorted.length].photo, label: '思い出の1枚' };
+}
+
+export function renderTodayPhoto() {
+  const card = $('todayCard');
+  const box = $('todayPhotoContainer');
+  if (!card || !box) return;
+
+  const picked = pickTodayPhoto(state.photos);
+  clear(box);
+  if (!picked) { card.hidden = true; return; }
+  card.hidden = false;
+
+  const { photo, label } = picked;
+  const img = el('img', {
+    class: 'today-photo-img',
+    src: thumbUrl(photo),
+    alt: photo.author_name ? `${photo.author_name}の写真` : '思い出の写真',
+    loading: 'eager',
+    decoding: 'async',
+    'data-action': 'photo:open',
+    'data-arg': photo.id
+  });
+  // 大きく出すので、端末の解像度に合わせて大きいほうも選べるようにする
+  const full = fullUrl(photo);
+  if (full && full !== thumbUrl(photo)) {
+    img.setAttribute('srcset', `${thumbUrl(photo)} 480w, ${full} 1600w`);
+    img.setAttribute('sizes', '(max-width: 640px) 92vw, 560px');
+  }
+
+  const meta = [formatDate(photo.created_at), photo.author_name].filter(Boolean).join(' ・ ');
+  box.appendChild(el('figure', { class: 'today-photo' }, [
+    img,
+    el('figcaption', { class: 'today-photo-caption' }, [
+      el('span', { class: 'today-photo-label', text: label }),
+      el('span', { class: 'today-photo-meta', text: meta })
+    ])
+  ]));
+  box.appendChild(el('button', {
+    class: 'today-photo-link',
+    text: '写真タブで見る ›',
+    'data-action': 'tab:show',
+    'data-arg': 'photos'
+  }));
 }
 
 /* ------------------------------------------------------------
@@ -295,8 +492,30 @@ export function initPhotos() {
     'photo:close': closeViewer,
     'photo:prev': () => step(-1),
     'photo:next': () => step(1),
-    'photo:delete': deleteCurrent
+    'photo:delete': deleteCurrent,
+    'photo:searchClear': () => {
+      const input = $('photoSearchInput');
+      if (input) { input.value = ''; input.focus(); }
+      searchQuery = '';
+      visibleCount = GALLERY_PREVIEW;
+      renderGallery();
+    }
   });
+
+  // 検索は入力のたびに（少し待ってから）絞り込む
+  const searchInput = $('photoSearchInput');
+  if (searchInput) {
+    let searchTimer = null;
+    searchInput.addEventListener('input', () => {
+      syncSearchClear();
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(() => {
+        searchQuery = searchInput.value.trim();
+        visibleCount = GALLERY_PREVIEW;
+        renderGallery();
+      }, 120);
+    });
+  }
 
   // 相手が追加・削除したときに描き直す
   on('photos', () => {

@@ -14,6 +14,9 @@ import {
 } from './util.js';
 import { registerActions } from './actions.js';
 import { notifyPartner } from './push.js';
+import { mergeTimeline, pageSlice } from './timeline.js';
+import { voiceBubble, ensureVoiceUrls } from './voice.js';
+import { showTab } from './tabs.js';
 
 /* ------------------------------------------------------------
    表示（会話として見せる）
@@ -58,59 +61,49 @@ function clockLabel(value) {
   return `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`;
 }
 
-/** メッセージと返信を1本の流れにまとめ、古い順に並べる */
+/** メッセージ・返信・ボイスを表示だけ時系列マージする（DBはそのまま） */
 function timeline() {
-  const items = state.diaries.map(d => ({ kind: 'diary', row: d, at: d.created_at }));
-  for (const r of state.replies) {
-    const parent = state.diaries.find(d => d.id === r.diary_id);
-    items.push({ kind: 'reply', row: r, parent, at: r.created_at });
-  }
-  return items.sort((a, b) => new Date(a.at) - new Date(b.at));
+  return mergeTimeline(state.diaries, state.replies, state.voices);
 }
 
-/** 吹き出し1つ。押すと操作が出る */
-function lineNode(item, tools = true) {
+/** 吹き出し1つ。押すと操作が出る（削除は常時出さず、ここに格下げ） */
+function lineNode(item) {
   const { kind, row, parent } = item;
   const bubble = el('div', {
-    class: 'chat-bubble',
+    class: 'chat-bubble' + (kind === 'voice' ? ' voice-bubble' : ''),
     role: 'button',
     tabindex: '0',
     'data-action': 'chat:toggle'
   });
 
-  if (kind === 'reply' && parent) {
-    bubble.appendChild(el('div', {
-      class: 'chat-quote',
-      text: `${parent.author || '?'}：${(parent.content || '').replace(/\s+/g, ' ')}`
-    }));
-  }
-  bubble.appendChild(document.createTextNode(row.content || ''));
-
-  // ホームの抜粋では操作を出さない（読むだけの場所なので）
-  if (!tools) {
-    bubble.removeAttribute('data-action');
-    bubble.removeAttribute('role');
-    bubble.removeAttribute('tabindex');
-    return el('div', { class: 'chat-line-wrap' }, [
-      el('div', { class: 'chat-line' }, [
-        bubble,
-        el('time', { class: 'chat-time', datetime: row.created_at, text: clockLabel(row.created_at) })
-      ])
-    ]);
+  if (kind === 'voice') {
+    bubble.appendChild(voiceBubble(row));
+  } else {
+    if (kind === 'reply' && parent) {
+      bubble.appendChild(el('div', {
+        class: 'chat-quote',
+        text: `${parent.author || '?'}：${(parent.content || '').replace(/\s+/g, ' ')}`
+      }));
+    }
+    bubble.appendChild(document.createTextNode(row.content || ''));
   }
 
-  const toolRow = el('div', { class: 'chat-tools' }, [
-    el('button', {
+  const tools = [];
+  // 返信は diary のみ（ボイスへの返信は作らない割り切り）
+  if (kind !== 'voice') {
+    tools.push(el('button', {
       class: 'btn-chip', text: '返信',
       'data-action': 'reply:open',
       'data-arg': kind === 'reply' ? row.diary_id : row.id
-    }),
-    el('button', {
-      class: 'btn-chip danger', text: '削除',
-      'data-action': kind === 'reply' ? 'reply:delete' : 'diary:delete',
-      'data-arg': row.id
-    })
-  ]);
+    }));
+  }
+  tools.push(el('button', {
+    class: 'btn-chip danger', text: '削除',
+    'data-action': kind === 'voice' ? 'voice:delete'
+      : kind === 'reply' ? 'reply:delete' : 'diary:delete',
+    'data-arg': row.id
+  }));
+  const toolRow = el('div', { class: 'chat-tools' }, tools);
 
   return el('div', { class: 'chat-line-wrap' }, [
     el('div', { class: 'chat-line' }, [
@@ -121,9 +114,8 @@ function lineNode(item, tools = true) {
   ]);
 }
 
-/** 吹き出しの並びを、指定の入れ物に組み立てる。
- *  ホームの抜粋（tools なし）と、専用画面の本体（tools あり）で共用します。 */
-function buildInto(box, items, { tools, days }) {
+/** 吹き出しの並びを、指定の入れ物に組み立てる */
+function buildInto(box, items, { days }) {
   let lastDay = null, group = null, lastSide = null, lastAuthor = null;
 
   for (const item of items) {
@@ -148,75 +140,27 @@ function buildInto(box, items, { tools, days }) {
       lastSide = side;
       lastAuthor = author;
     }
-    group.appendChild(lineNode(item, tools));
+    group.appendChild(lineNode(item));
   }
 }
 
-/** ホームのカード。直近ぶんだけの抜粋で、操作は付けません */
-const PREVIEW = 3;
-
+/** 統合タイムラインを描き直す入口（diaries / replies / voices 共通） */
 export function renderDiaries() {
-  const box = $('diaryListContainer');
-  const all = timeline();
-
-  if (box) {
-    clear(box);
-    box.className = 'chat chat-preview';
-    if (!all.length) {
-      box.appendChild(emptyState('まだメッセージがありません。\n右上の＋から書いてみてください'));
-    } else {
-      buildInto(box, all.slice(-PREVIEW), { tools: false, days: false });
-      box.appendChild(el('button', {
-        class: 'chat-open-btn',
-        text: all.length > PREVIEW ? `すべて見る（${all.length}件）` : '会話を開く',
-        'data-action': 'chat:open'
-      }));
-    }
-  }
-
-  // 専用画面を開いているあいだは、そちらも合わせて描き直す
-  if (isChatOpen()) renderChat({ keepScroll: true });
+  renderChat({ keepScroll: true });
+  // ボイスの署名付きURLが足りなければ作り、できたら描き直す
+  ensureVoiceUrls(state.voices).then(updated => {
+    if (updated) renderChat({ keepScroll: true });
+  });
 }
 
 /* ------------------------------------------------------------
-   会話の専用画面
+   メッセージタブ内の統合タイムライン
+   既存 chatScreen（chatScroll / chatList / chatInput / chatSend）を
+   タブ内に埋め込んで使います。全画面オーバーレイとページ固定は
+   廃止し、タブ表示そのものが「開く」操作になります。
    ------------------------------------------------------------ */
-const PAGE = 30;          // 遡るときの1回ぶん
+const PAGE = 30;          // 遡るときの1回ぶん（マージ後件数で数える）
 let showing = PAGE;
-
-/* 裏のページを本当に止める。
-   iOS の Safari は body の overflow:hidden ではスクロールを止められません。
-   止まっていないと、キーボードを開いた拍子に裏のページが動き、
-   固定したはずの会話画面がずれて、その隙間から後ろが見えます。
-   body 自体を position:fixed にして、いた位置を top で保持します。 */
-let savedScroll = 0;
-
-function lockPage() {
-  savedScroll = window.scrollY || document.documentElement.scrollTop || 0;
-  const b = document.body;
-  b.style.position = 'fixed';
-  b.style.top = -savedScroll + 'px';
-  b.style.left = '0';
-  b.style.right = '0';
-  b.style.width = '100%';
-  b.classList.add('chat-open');
-}
-
-function unlockPage() {
-  const b = document.body;
-  b.classList.remove('chat-open');
-  b.style.position = '';
-  b.style.top = '';
-  b.style.left = '';
-  b.style.right = '';
-  b.style.width = '';
-  window.scrollTo(0, savedScroll);   // 元いた場所に戻す
-}
-
-function isChatOpen() {
-  const screen = $('chatScreen');
-  return !!screen && screen.classList.contains('open');
-}
 
 function renderChat({ keepScroll } = {}) {
   const list = $('chatList');
@@ -233,13 +177,11 @@ function renderChat({ keepScroll } = {}) {
   if (count) count.textContent = all.length ? `${all.length}件` : '';
 
   if (!all.length) {
-    list.appendChild(emptyState('まだメッセージがありません。\n下の欄に書いて送ってみてください'));
+    list.appendChild(emptyState('まだメッセージがありません。\n下の欄に書くか、マイクで録音してみてください'));
     return;
   }
 
-  const take = Math.min(showing, all.length);
-  const shown = all.slice(all.length - take);
-  const hidden = all.length - shown.length;
+  const { shown, hidden } = pageSlice(all, showing);
 
   if (hidden > 0) {
     list.appendChild(el('button', {
@@ -255,79 +197,43 @@ function renderChat({ keepScroll } = {}) {
     }));
   }
 
-  buildInto(list, shown, { tools: true, days: true });
+  buildInto(list, shown, { days: true });
 
   // 開いたとき・新しい発言が来たときは、いちばん下を見せる
   if (!keepScroll || atBottom) scroller.scrollTop = scroller.scrollHeight;
   else scroller.scrollTop += scroller.scrollHeight - before;
 }
 
+/** 旧 chat:open 互換。いまはメッセージタブへ移るだけ */
 function openChat() {
-  const screen = $('chatScreen');
-  if (!screen) return;
   showing = PAGE;
-  resetScreenBox();
-  screen.classList.add('open');
-  lockPage();
-  fitKeyboard();
-  growInput();   // 見えるようになってから測り直す
+  showTab('messages');
+  growInput();
   renderChat();
-  const badge = $('diaryNewBadge');
-  if (badge) badge.hidden = true;
-  // 自動でフォーカスはしません。iOS ではキーボードが勝手に出たり
-  // 出なかったりして、画面の高さが安定しないためです。
+  for (const id of ['diaryNewBadge', 'voiceNewBadge']) {
+    const badge = $(id);
+    if (badge) badge.hidden = true;
+  }
 }
 
+/** 旧 chat:close 互換。ホームへ戻る */
 function closeChat() {
-  const screen = $('chatScreen');
-  if (screen) screen.classList.remove('open');
-  resetScreenBox();
-  unlockPage();
+  showTab('home');
 }
 
-/** キーボードのぶんだけ、会話画面の内側に余白を作る。
- *
- *  ここで height を書きかえてはいけません。.chat-screen は inset:0 で
- *  画面全体を覆っており、height を足すと bottom が無視されて要素が
- *  画面の途中で終わり、その下から後ろのホーム画面が見えてしまいます。
- *  覆うのはやめず、内側に余白を作るのが正解です。 */
+/** キーボードが出たら、見えている範囲に合わせて入力欄を逃がす。
+ *  埋め込み表示では画面全体を覆わないので、body に印を付けて
+ *  CSS 側でシェルの高さを visualViewport に寄せます。 */
 function fitKeyboard() {
-  const screen = $('chatScreen');
-  if (!screen || !screen.classList.contains('open')) return;
   const vv = window.visualViewport;
   if (!vv) return;
-
-  // いま実際に見えている範囲を測って、そこにぴったり重ねる。
-  // 「画面全体を覆っているはず」と決めつけるのをやめ、測った値に従います。
-  // top と height を出すので、bottom は必ず auto にします。
-  // （top・bottom・height が揃うと bottom が無視され、要素が途中で
-  //   終わってしまいます。最初の不具合はこれが原因でした）
-  screen.style.top = vv.offsetTop + 'px';
-  screen.style.left = vv.offsetLeft + 'px';
-  screen.style.width = vv.width + 'px';
-  screen.style.height = vv.height + 'px';
-  screen.style.bottom = 'auto';
-  screen.style.right = 'auto';
-  screen.style.paddingBottom = '';
-  screen.style.transform = '';
-
   const keyboardUp = vv.height < window.innerHeight - 80;
   document.body.classList.toggle('keyboard-up', keyboardUp);
-
-  if (keyboardUp) {
+  document.documentElement.style.setProperty('--vvh', vv.height + 'px');
+  if (keyboardUp && document.body.dataset.tab === 'messages') {
     const scroller = $('chatScroll');
     if (scroller) scroller.scrollTop = scroller.scrollHeight;
   }
-}
-
-/** 会話画面に付けた位置の指定を、すべて元に戻す */
-function resetScreenBox() {
-  const screen = $('chatScreen');
-  if (!screen) return;
-  for (const p of ['top', 'left', 'right', 'bottom', 'width', 'height', 'paddingBottom', 'transform']) {
-    screen.style[p] = '';
-  }
-  document.body.classList.remove('keyboard-up');
 }
 
 /** 入力欄の高さを中身に合わせる */
@@ -497,9 +403,8 @@ export function initDiary() {
     window.visualViewport.addEventListener('scroll', fitKeyboard);
   }
 
-  document.addEventListener('keydown', e => {
-    if (e.key === 'Escape' && isChatOpen()) closeChat();
-  });
+
 
   on('diaries', renderDiaries);
+  on('voices', renderDiaries);
 }
