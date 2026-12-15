@@ -177,7 +177,6 @@ let calSearch = '';
 let calSearchOpen = false;
 let calLabelFilter = [];
 let calMemberFilter = [];
-let calFullscreen = false;
 let editingEventId = null;
 let editingEventIndex = null; // 旧コード互換
 let calSheetEvId = null;
@@ -458,7 +457,7 @@ function calMonthTitle() {
             sub: ws.getFullYear() + ''
         };
     }
-    return { main: (calCursor.getMonth() + 1) + '月', sub: calCursor.getFullYear() + '' };
+    return { main: calCursor.getFullYear() + '年' + (calCursor.getMonth() + 1) + '月', sub: '' };
 }
 function calRenderShell() {
     const t = calMonthTitle();
@@ -466,7 +465,7 @@ function calRenderShell() {
     h += '<div class="cal-toolbar">';
     h += '<div class="cal-nav">';
     h += '<button data-act="prev">‹</button>';
-    h += '<div class="cal-title" data-act="today"><small>' + esc(t.sub) + '</small>' + esc(t.main) + '</div>';
+    h += '<div class="cal-title" data-act="today">' + (t.sub ? '<small>' + esc(t.sub) + '</small>' : '') + esc(t.main) + '</div>';
     h += '<button data-act="next">›</button>';
     h += '</div>';
     h += '<div class="cal-seg">';
@@ -575,7 +574,7 @@ function calRenderMonth() {
     const gridEnd = calAdd(last, 6 - calCol(last));
     const weeks = (calDiff(calYmd(gridStart), calYmd(gridEnd)) + 1) / 7;
     const occs = calOccurrences(calYmd(gridStart), calYmd(gridEnd));
-    const maxLanes = calFullscreen ? 5 : 3;
+    const maxLanes = 4;   // フルブリード化で横幅が増えたぶん、1段多く出す
     // 予定1件の高さ。以前は 17px（1行）で、マスの幅（約50px）から絵文字と
     // 色の点を引くと、名前が1〜2文字しか見えませんでした。2行まで折り返します
     const LH = 28;
@@ -1018,18 +1017,6 @@ function toggleCalSearch() {
         if (i) i.focus();
     }
 }
-function toggleCalFullscreen() {
-    calFullscreen = !calFullscreen;
-    const card = document.getElementById('calendarCard');
-    card.classList.toggle('cal-fs', calFullscreen);
-    document.body.classList.toggle('cal-locked', calFullscreen);
-    const fab = document.getElementById('calFab');
-    if (fab) fab.classList.toggle('show', calFullscreen);
-    const btn = document.getElementById('calFsBtn');
-    if (btn) btn.innerHTML = calFullscreen ? '✕' : '⛶';
-    if (calFullscreen) window.scrollTo(0, 0);
-    renderCalendar();
-}
 // 旧API互換
 function prevMonth() { calStep(-1); }
 function nextMonth() { calStep(1); }
@@ -1132,7 +1119,7 @@ function openEventModal(dateStr) {
     editingEventId = null;
     editingEventIndex = null;
     const d = dateStr || selectedDate || calToday();
-    document.getElementById('eventModalTitle').textContent = '予定を追加 📅';
+    document.getElementById('eventModalTitle').textContent = '予定を追加';
     document.getElementById('eventDateInput').value = d;
     document.getElementById('eventEndDateInput').value = d;
     document.getElementById('eventTitleInput').value = '';
@@ -1327,7 +1314,7 @@ function calBackToDay() {
 function closeCalSheet() {
     const s = document.getElementById('calSheet');
     if (s) s.classList.remove('active');
-    if (!calFullscreen) document.body.classList.remove('cal-locked');
+    document.body.classList.remove('cal-locked');
     calSheetEvId = null;
     calSheetMode = 'event';
     calSheetFrom = null;
@@ -2102,7 +2089,6 @@ export async function initCalendar() {
   // 画面に置いてあるボタンからの呼び出し口
   registerActions({
     'cal:search': toggleCalSearch,
-    'cal:fullscreen': toggleCalFullscreen,
     'cal:add': () => openEventModal(),
     'cal:closeEvent': closeEventModal,
     'cal:saveEvent': saveEvent,

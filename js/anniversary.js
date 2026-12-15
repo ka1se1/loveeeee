@@ -51,7 +51,7 @@ function nextOccurrence(item) {
 
 function countLabel(item, occurrence) {
   if (!occurrence) return '';
-  if (occurrence.days === 0) return '今日🎉';
+  if (occurrence.days === 0) return '今日';
   if (occurrence.days < 0) return '終わりました';
   return `あと${occurrence.days}日`;
 }

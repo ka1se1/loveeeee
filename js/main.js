@@ -7,10 +7,11 @@ import { initActions, registerActions } from './actions.js';
 import { checkLogin, initAuth } from './auth.js';
 import { state, loadAll, startRealtime, on, resync, syncedAt } from './data.js';
 import { $, showError } from './util.js';
-import { initPhotos, renderGallery } from './photos.js';
+import { initPhotos, renderGallery, renderTodayPhoto } from './photos.js';
+import { initTabs } from './tabs.js';
 import { initDiary, renderDiaries } from './diary.js';
 import { initShops, renderShops } from './shops.js';
-import { initVoice, renderVoices } from './voice.js';
+import { initVoice } from './voice.js';
 import { initWeather, fetchWeather } from './weather.js';
 import { initAnniversary, renderAnniversaries } from './anniversary.js';
 import { initLove, renderLove } from './love.js';
@@ -41,21 +42,23 @@ function hideSplash() {
 }
 
 function renderAll() {
+  renderTodayPhoto();
   renderGallery();
-  renderDiaries();
+  renderDiaries();   // ボイスも統合タイムラインで一緒に描く
   renderShops();
-  renderVoices();
   renderAnniversaries();
   renderLove();
 }
 
 async function boot() {
   initActions();
+  initTabs();
   initAuth();
   initSakura();
 
+  // 更新ボタンは廃止。自動再同期（visibilitychange で60秒超・
+  // リアルタイム再接続時）があるため、手動更新は要りません。
   registerActions({
-    'app:reload': () => location.reload(),
     'badge:dismiss': (_a, _b, el) => { el.hidden = true; }
   });
 
@@ -65,7 +68,7 @@ async function boot() {
   try {
     await loadAll();
   } catch (e) {
-    showError('データを読み込めませんでした。通信を確かめて、更新を押してね', e);
+    showError('データを読み込めませんでした。通信を確かめて、画面を開き直してね', e);
     hideSplash();
     return;
   }

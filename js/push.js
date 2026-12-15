@@ -45,18 +45,30 @@ function unsupportedReason() {
   return 'このブラウザは通知に対応していません。Chrome や Safari の最新版でお試しください。';
 }
 
-/** ボタンの下に置く説明。無ければ作る */
+/** リスト行の下に置く説明。無ければ作る */
 function hintNode() {
   let node = $('pushHint');
   if (node) return node;
-  const btn = $('pushBtn');
-  if (!btn || !btn.parentNode) return null;
-  node = el('p', { id: 'pushHint', class: 'section-note' });
-  node.style.marginTop = '10px';
-  node.style.marginBottom = '0';
-  node.style.whiteSpace = 'pre-wrap';
-  btn.parentNode.insertBefore(node, btn.nextSibling);
+  const row = $('notifyCard');
+  if (!row || !row.parentNode) return null;
+  node = el('p', { id: 'pushHint', class: 'section-note push-hint' });
+  row.parentNode.insertBefore(node, row.nextSibling);
   return node;
+}
+
+/** トグルスイッチ＋状態表示をまとめて更新する。
+ *  通知許可はブラウザ側のもので、アプリから「許可を取り消す」ことは
+ *  できません（購読を外しても次回起動で再購読されます）。そのため
+ *  オン状態では状態表示に寄せ、オフ操作は提供しません。 */
+function setSwitch(on, statusText) {
+  const btn = $('pushBtn');
+  if (btn) {
+    btn.classList.toggle('is-on', !!on);
+    btn.setAttribute('aria-checked', on ? 'true' : 'false');
+    btn.disabled = false;
+  }
+  const status = $('pushStatus');
+  if (status && statusText) status.textContent = statusText;
 }
 
 function setHint(text) {
@@ -121,42 +133,32 @@ export async function initPush() {
 function updateButton(state) {
   const btn = $('pushBtn');
   if (!btn) return;
-
-  // ボタンは消さない。消すと、なぜ使えないのかが誰にも分からなくなります。
-  btn.style.display = '';
   const card = $('notifyCard');
   if (card) card.hidden = false;
 
   if (state === 'swfailed') {
-    btn.textContent = '🔔 通知を準備できませんでした';
-    btn.disabled = false;
-    setHint('通知のしくみを読み込めませんでした。画面を更新してもう一度お試しください。');
+    setSwitch(false, '通知を準備できませんでした');
+    setHint('通知のしくみを読み込めませんでした。画面を開き直してもう一度お試しください。');
     return;
   }
 
   const reason = unsupportedReason();
   if (reason) {
-    btn.textContent = '🔔 通知を使うには';
-    btn.disabled = false;      // 押せるままにして、押したら理由を出す
+    setSwitch(false, 'この開き方では使えません');
     setHint(reason);
     return;
   }
 
   if (Notification.permission === 'granted') {
-    // もう使わないボタンのために、カード1枚ぶんの高さを占め続ける必要はありません
-    if (card) card.hidden = true;
-    btn.textContent = '🔔 通知オン';
-    btn.disabled = true;
-    setHint('この端末では通知がオンになっています。');
+    setSwitch(true, 'オン（相手の追加をお知らせします）');
+    setHint('');
   } else if (Notification.permission === 'denied') {
-    btn.textContent = '🔕 通知はブラウザ側で拒否中';
-    btn.disabled = false;      // 押せるままにして、直しかたを出す
+    setSwitch(false, 'ブラウザ側で拒否中');
     setHint('この端末のブラウザ設定で通知が拒否されています。'
       + '\niPhone: 設定 → アプリ → 通知'
       + '\nAndroid / PC: アドレスバーの鍵アイコン → 通知 → 許可');
   } else {
-    btn.textContent = '🔔 通知をオンにする';
-    btn.disabled = false;
+    setSwitch(false, 'オフ（タップでオンにできます）');
     setHint('');
   }
 }
@@ -166,6 +168,13 @@ async function enablePush() {
   const reason = unsupportedReason();
   if (reason) { showToast(reason.split('\n')[0], 5000); setHint(reason); return; }
 
+  if (Notification.permission === 'granted') {
+    // オフにはできない仕様（許可はブラウザ側）。状態を伝えて購読を確かめるだけ
+    showToast('通知はオンになっています');
+    await subscribe({ silent: true });
+    updateButton();
+    return;
+  }
   if (Notification.permission === 'denied') {
     showToast('ブラウザ側で拒否されています。下の手順で許可してください', 5000);
     updateButton();
@@ -213,6 +222,7 @@ async function subscribe({ silent }) {
     }, { onConflict: 'endpoint' });
     if (error) throw error;
     if (!silent) showToast('通知をオンにしました');
+    updateButton();
   } catch (e) {
     if (!silent) showError('通知をオンにできませんでした', e);
     else console.warn('プッシュ購読に失敗', e);

@@ -25,6 +25,7 @@ let lastError = '';
 let loaded = false;     // 窓口から一度でも取れたか（前回の内容だけのときは false）
 let inflight = null;
 let panelOpen = false;
+let detailOpen = false;   // ストリップを開いて詳細・シート登録を出しているか
 let busy = false;
 let panelMsg = '';      // 登録欄の下に出す、うまくいかなかった理由
 const listeners = [];
@@ -232,18 +233,40 @@ function untilLabel(ymd) {
   return n <= 0 ? '今日' : n === 1 ? '明日' : n === 2 ? '明後日' : 'あと' + n + '日';
 }
 
-/** 次の練習日の中身 */
+/** 次の練習。ふだんは1行ストリップ、タップで詳細（ジャンル・場所・シート登録）を開く */
 function renderNext(box, data) {
   const day = nextDay(data);
+  const main = day ? danceMainTime(day) : null;
+
+  const summaryText = day
+    ? `次の練習 ${shortDate(day.date)}${main ? ' ' + main.start + '〜' + main.end : ''}` +
+      (day.genres.length ? ' ' + day.genres.map(g => g.genre).join('・') : '')
+    : '次の練習は未登録です';
+  box.appendChild(el('button', {
+    class: 'dance-strip', type: 'button',
+    'aria-expanded': detailOpen ? 'true' : 'false',
+    onclick: () => { detailOpen = !detailOpen; renderDanceCard(); }
+  }, [
+    el('span', { class: 'dance-strip-text', text: summaryText }),
+    day ? el('span', {
+      class: 'dance-until' + (daysUntil(day.date) <= 0 ? ' is-today' : ''),
+      text: untilLabel(day.date)
+    }) : null,
+    el('span', { class: 'dance-strip-chevron', 'aria-hidden': 'true', text: detailOpen ? '▴' : '›' })
+  ]));
+
+  if (!detailOpen) return;
+
+  const detail = el('div', { class: 'dance-detail' });
   if (!day) {
-    box.appendChild(el('p', { class: 'dance-note', text: (data && data.sheets && data.sheets.length)
+    detail.appendChild(el('p', { class: 'dance-note', text: (data && data.sheets && data.sheets.length)
       ? '登録してあるスプレッドシートに、これからの練習はありません。新しい月のスプレッドシートを登録してください'
-      : 'スプレッドシートがまだ登録されていません。下の「📄 スプレッドシート」から登録できます' }));
+      : 'スプレッドシートがまだ登録されていません。下の「スプレッドシート」から登録できます' }));
+    box.appendChild(detail);
     return;
   }
 
-  const main = danceMainTime(day);
-  box.appendChild(el('div', { class: 'dance-head' }, [
+  detail.appendChild(el('div', { class: 'dance-head' }, [
     el('b', { class: 'dance-date', text: dateLabel(day.date) }),
     el('span', { class: 'dance-until' + (daysUntil(day.date) <= 0 ? ' is-today' : ''), text: untilLabel(day.date) }),
     main ? el('span', { class: 'dance-time', text: main.start + '〜' + main.end }) : null
@@ -252,7 +275,6 @@ function renderNext(box, data) {
   const list = el('div', { class: 'dance-list' });
   day.genres.forEach(g => {
     const own = g.start ? g.start + '〜' + g.end : g.time;
-    // その日の時間帯と同じなら、行ごとには書かない
     const differs = own && (!main || own !== main.start + '〜' + main.end);
     list.appendChild(el('div', { class: 'dance-row' }, [
       el('span', { class: 'dance-genre', text: g.genre }),
@@ -262,14 +284,14 @@ function renderNext(box, data) {
       differs ? el('span', { class: 'dance-own', text: own }) : null
     ]));
   });
-  box.appendChild(list);
+  detail.appendChild(list);
 
-  // その次も一行だけ
   const after = data.days.find(d => d.date > day.date);
   if (after) {
     const t = danceMainTime(after);
-    box.appendChild(el('p', { class: 'dance-note', text: 'その次：' + shortDate(after.date) + (t ? ' ' + t.start + '〜' + t.end : '') }));
+    detail.appendChild(el('p', { class: 'dance-note', text: 'その次：' + shortDate(after.date) + (t ? ' ' + t.start + '〜' + t.end : '') }));
   }
+  box.appendChild(detail);
 }
 
 /** 登録しているスプレッドシートの一覧と、追加する欄 */
@@ -324,11 +346,14 @@ export function renderDanceCard() {
   const panelBox = $('dancePanelBox');
   if (panelBox) clear(panelBox);
 
+  card.classList.toggle('is-expanded', detailOpen);
   const data = current;
   if (!data && lastError) {
     box.appendChild(el('p', { class: 'dance-note', text: '練習の予定を読めませんでした：' + lastError }));
   } else if (!data) {
-    box.appendChild(el('p', { class: 'dance-note', text: '読み込み中…' }));
+    box.appendChild(el('div', { class: 'skeleton', 'aria-hidden': 'true' }, [
+      el('span', { class: 'sk-line sk-w70' })
+    ]));
   } else {
     renderNext(box, data);
     if (lastError) box.appendChild(el('p', { class: 'dance-note', text: '※ いまは読み直せなかったので、前回の内容です' }));
@@ -338,7 +363,9 @@ export function renderDanceCard() {
   const broken = ((data && data.sheets) || []).filter(s => s.error).length;
   const toggle = $('danceSheetsBtn');
   if (toggle) {
-    toggle.textContent = '📄 スプレッドシート' + (broken ? '（⚠️' + broken + '）' : '') + (panelOpen ? ' ▴' : ' ▾');
+    // シート登録への導線は、ストリップを開いたときだけ出す
+    toggle.hidden = !detailOpen;
+    toggle.textContent = 'スプレッドシート' + (broken ? '（⚠️' + broken + '）' : '') + (panelOpen ? ' ▴' : ' ▾');
     toggle.setAttribute('aria-expanded', panelOpen ? 'true' : 'false');
     toggle.onclick = () => { panelOpen = !panelOpen; panelMsg = ''; renderDanceCard(); };
   }

@@ -8,10 +8,9 @@
 // ============================================================
 import { db, userId, userName } from './supabase.js';
 import { VOICE_BUCKET, VOICE_URL_TTL, VOICE_MAX_MS } from './config.js';
-import { state, addVoice, removeVoice, on } from './data.js';
+import { state, addVoice, removeVoice, emit } from './data.js';
 import {
-  $, el, clear, emptyState, showToast, showError,
-  confirmDialog, timeAgo, formatDuration
+  $, el, showToast, showError, confirmDialog, formatDuration
 } from './util.js';
 import { registerActions } from './actions.js';
 import { notifyPartner } from './push.js';
@@ -61,54 +60,98 @@ async function signMissing(paths) {
 }
 
 /* ------------------------------------------------------------
-   表示
+   表示（統合タイムラインの吹き出し。diary.js が並べます）
    ------------------------------------------------------------ */
-function voiceNode(voice) {
-  // 移行前の公開URLがそのまま入っていることがあるので、その場合はそれを使う
+
+/** 足りない署名付きURLを作る。1つでも新しく作れたら true */
+export function ensureVoiceUrls(voices) {
+  const paths = (voices || []).map(v => v.path).filter(p => p && !/^https?:/.test(p));
+  return signMissing(paths);
+}
+
+/** id から決まる波形風の棒（同じボイスはいつも同じ形） */
+function waveformBars(id) {
+  const seed = String(id || 'voice');
+  let h = 0;
+  for (const ch of seed) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  const bars = [];
+  for (let i = 0; i < 22; i++) {
+    h = (h * 1103515245 + 12345) >>> 0;
+    const height = 5 + (h % 15);           // 5〜19px
+    bars.push(el('span', { class: 'voice-bar', style: { height: height + 'px' } }));
+  }
+  return bars;
+}
+
+let playingAudio = null;
+
+function setPlayIcon(btn, playing) {
+  btn.textContent = playing ? '❚❚' : '▶';
+  btn.setAttribute('aria-label', playing ? '一時停止' : '再生');
+  btn.classList.toggle('is-playing', playing);
+}
+
+/** 再生／一時停止。他のボイスが鳴っていたら止める */
+function togglePlay(id, _event, btn) {
+  const wrap = btn.closest('.voice-player');
+  const audio = wrap && wrap.querySelector('audio');
+  if (!audio) return;
+  if (playingAudio && playingAudio !== audio) playingAudio.pause();
+  if (audio.paused) {
+    playingAudio = audio;
+    audio.play().catch(e => showError('再生できませんでした', e));
+  } else {
+    audio.pause();
+  }
+}
+
+/**
+ * ボイス吹き出しの中身（再生ボタン＋波形風＋長さ）。
+ * 削除チップは常時付けず、吹き出しタップで出る操作行に置きます（diary.js）。
+ */
+export function voiceBubble(voice) {
   const direct = /^https?:/.test(voice.path || '');
   const hit = direct ? null : entry(voice.path);
   const url = direct ? voice.path : (hit ? hit.url : null);
-  // URL を作ろうとして失敗した場合は、いつまでも「読み込み中」と
-  // 出し続けないで、そうと分かるように出す
   const failed = !!hit && !hit.url;
-  const meta = [timeAgo(voice.created_at), formatDuration(voice.duration_ms)]
-    .filter(Boolean).join(' ・ ');
+  const duration = formatDuration(voice.duration_ms) || '0:00';
 
-  return el('div', { class: 'voice-entry' }, [
-    el('div', { class: 'voice-header' }, [
-      el('span', { class: 'voice-author', text: `🎤 ${voice.author || '?'}` }),
-      el('span', { class: 'voice-meta', text: meta })
-    ]),
-    url
-      ? el('audio', { class: 'voice-audio', controls: true, preload: 'none', src: url })
-      : el('div', {
-          class: 'voice-meta',
-          text: failed ? '再生できませんでした。更新すると再試行します' : '読み込み中…'
-        }),
-    el('div', { class: 'voice-foot' }, [
-      el('button', {
-        class: 'btn-chip danger', text: '削除',
-        'data-action': 'voice:delete', 'data-arg': voice.id
-      })
-    ])
-  ]);
+  const playBtn = el('button', {
+    class: 'voice-play-btn', type: 'button', text: '▶',
+    'aria-label': '再生',
+    'data-action': 'voice:play', 'data-arg': voice.id,
+    disabled: !url
+  });
+  const wave = el('span', { class: 'voice-wave', 'aria-hidden': 'true' }, waveformBars(voice.id));
+  const label = el('span', {
+    class: 'voice-duration',
+    text: failed ? '再生できません' : url ? duration : '読み込み中…'
+  });
+
+  const children = [playBtn, wave, label];
+  if (url) {
+    const audio = el('audio', { class: 'voice-audio-hidden', preload: 'none', src: url });
+    audio.addEventListener('play', () => setPlayIcon(playBtn, true));
+    audio.addEventListener('pause', () => setPlayIcon(playBtn, false));
+    audio.addEventListener('ended', () => {
+      setPlayIcon(playBtn, false);
+      wave.querySelectorAll('.voice-bar').forEach(b => b.classList.remove('played'));
+      if (playingAudio === audio) playingAudio = null;
+    });
+    audio.addEventListener('timeupdate', () => {
+      if (!audio.duration) return;
+      const ratio = audio.currentTime / audio.duration;
+      const bars = wave.querySelectorAll('.voice-bar');
+      bars.forEach((b, i) => b.classList.toggle('played', (i + 1) / bars.length <= ratio));
+    });
+    children.push(audio);
+  }
+  return el('span', { class: 'voice-player' }, children);
 }
 
+/** 旧入口の互換。描画は統合タイムライン（diary.js）が担当します */
 export function renderVoices() {
-  const box = $('voiceListContainer');
-  if (!box) return;
-  clear(box);
-
-  if (!state.voices.length) {
-    box.appendChild(emptyState('まだボイスメッセージがありません。\n下のマイクを押すと録音できます'));
-    return;
-  }
-
-  state.voices.forEach(v => box.appendChild(voiceNode(v)));
-
-  // 足りないURLを作って、できたらもう一度だけ描き直す
-  const paths = state.voices.map(v => v.path).filter(p => p && !/^https?:/.test(p));
-  signMissing(paths).then(updated => { if (updated) renderVoices(); });
+  emit('voices');
 }
 
 /* ------------------------------------------------------------
@@ -122,15 +165,17 @@ let tickTimer = null;
 
 function setStatus(text) {
   const node = $('recordStatus');
-  if (node) node.textContent = text;
+  if (!node) return;
+  node.textContent = text || '';
+  node.hidden = !text;
 }
 
 function setRecordingUI(on) {
   const btn = $('recordBtn');
   if (btn) {
     btn.classList.toggle('recording', on);
-    btn.textContent = on ? '⏹' : '🎤';
     btn.setAttribute('aria-label', on ? '録音をとめる' : '録音する');
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
   }
 }
 
@@ -210,13 +255,13 @@ async function upload(blob, duration) {
 
     const row = await addVoice({ author, path, duration_ms: duration, created_by: userId });
     if (!state.voices.some(v => v.id === row.id)) state.voices.unshift(row);
-    renderVoices();
-    setStatus('タップして録音（最長90秒）');
+    emit('voices');
+    setStatus('');
     showToast('ボイスメッセージを送りました🎤');
     notifyPartner('ボイスメッセージが届きました🎤', `${author}から ${formatDuration(duration)}`);
   } catch (e) {
     showError('ボイスメッセージを送れませんでした', e);
-    setStatus('タップして録音（最長90秒）');
+    setStatus('');
   }
 }
 
@@ -246,7 +291,7 @@ async function remove(id) {
       .catch(e => console.warn('音声ファイルの削除に失敗', e));
   }
 
-  renderVoices();
+  emit('voices');
   showToast('削除しました🗑️');
 }
 
@@ -254,9 +299,12 @@ async function remove(id) {
    起動
    ------------------------------------------------------------ */
 export function initVoice() {
-  registerActions({ 'voice:toggle': toggle, 'voice:delete': remove });
-
-  on('voices', renderVoices);
+  registerActions({
+    'voice:toggle': toggle,
+    'voice:delete': remove,
+    'voice:play': togglePlay
+  });
+  // voices の描き直しは diary.js（統合タイムライン）が購読します
 
   // 録音したまま画面を離れても、マイクは止める
   window.addEventListener('pagehide', () => {
