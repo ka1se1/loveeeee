@@ -5,7 +5,7 @@
 // ============================================================
 import { initActions, registerActions } from './actions.js';
 import { checkLogin, initAuth } from './auth.js';
-import { state, loadAll, startRealtime, on, resync, syncedAt } from './data.js';
+import { state, loadAll, startRealtime, on, resync, syncedAt, history } from './data.js';
 import { $, showError } from './util.js';
 import { initPhotos, renderGallery, renderTodayPhoto } from './photos.js';
 import { initTabs } from './tabs.js';
@@ -41,6 +41,16 @@ function hideSplash() {
   if (splash) splash.classList.add('hidden');
 }
 
+function renderStats() {
+  const set = (id, n) => { const node = $(id); if (node) node.textContent = n; };
+  // メッセージ系は直近ぶんだけ読み込むので、続きがある間は「+」を付ける
+  const messagesMore = history.byTable.diaries || history.byTable.replies;
+  set('statPhotos', state.photos.length);
+  set('statMessages', `${state.diaries.length + state.replies.length}${messagesMore ? '+' : ''}`);
+  set('statVoices', `${state.voices.length}${history.byTable.voices ? '+' : ''}`);
+  set('statShops', state.shops.length);
+}
+
 function renderAll() {
   renderTodayPhoto();
   renderGallery();
@@ -48,6 +58,17 @@ function renderAll() {
   renderShops();
   renderAnniversaries();
   renderLove();
+  renderStats();
+}
+
+/* オフラインのときは、古い表示のままであることを知らせる */
+function initOfflineBanner() {
+  const banner = $('offlineBanner');
+  if (!banner) return;
+  const update = () => { banner.hidden = navigator.onLine; };
+  window.addEventListener('online', () => { update(); resync(); });
+  window.addEventListener('offline', update);
+  update();
 }
 
 async function boot() {
@@ -55,6 +76,7 @@ async function boot() {
   initTabs();
   initAuth();
   initSakura();
+  initOfflineBanner();
 
   // 更新ボタンは廃止。自動再同期（visibilitychange で60秒超・
   // リアルタイム再接続時）があるため、手動更新は要りません。
@@ -93,6 +115,7 @@ async function boot() {
   loadDance();
 
   on('remote-insert', ({ table }) => showBadge(table));
+  for (const key of ['photos', 'diaries', 'voices', 'shops']) on(key, renderStats);
   on('settings', row => {
     calApplySettings(row.key, row.value);
     // 相手がスプレッドシートを登録・削除したら、こちらも読み直す

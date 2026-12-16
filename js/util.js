@@ -123,9 +123,15 @@ export function confirmDialog(message, options = {}) {
 // ------------------------------------------------------------
 //  モーダル（index.html にある .modal-overlay）
 // ------------------------------------------------------------
+/* 開く前にフォーカスがあった場所。閉じたら戻す（キーボード操作用） */
+let modalReturnFocus = null;
+
 export function openModal(id) {
   const node = $(id);
   if (!node) return;
+  if (!document.querySelector('.modal-overlay.active')) {
+    modalReturnFocus = document.activeElement;
+  }
   node.classList.add('active');
   document.body.classList.add('modal-open');
   const first = node.querySelector('input, textarea, select');
@@ -137,8 +143,39 @@ export function closeModal(id) {
   if (node) node.classList.remove('active');
   if (!document.querySelector('.modal-overlay.active')) {
     document.body.classList.remove('modal-open');
+    if (modalReturnFocus && modalReturnFocus.focus) modalReturnFocus.focus();
+    modalReturnFocus = null;
   }
 }
+
+/* Escape で閉じる・Tab をモーダルの中に閉じ込める。
+   閉じる処理は各モーダルの「やめる」ボタンを押す形にして、
+   状態の片づけ（編集中フラグ等）を通常の閉じ方と揃える。 */
+document.addEventListener('keydown', e => {
+  const modal = document.querySelector('.modal-overlay.active');
+  if (!modal) return;
+  if (e.key === 'Escape') {
+    e.preventDefault();
+    const closer = modal.querySelector('[data-action*="close"]');
+    if (closer) closer.click();
+    else closeModal(modal.id);
+    return;
+  }
+  if (e.key !== 'Tab') return;
+  const focusables = [...modal.querySelectorAll(
+    'button, input, textarea, select, a[href], [tabindex]:not([tabindex="-1"])'
+  )].filter(node => !node.disabled && node.offsetParent !== null);
+  if (!focusables.length) return;
+  const first = focusables[0];
+  const last = focusables[focusables.length - 1];
+  if (e.shiftKey && document.activeElement === first) {
+    e.preventDefault();
+    last.focus();
+  } else if (!e.shiftKey && document.activeElement === last) {
+    e.preventDefault();
+    first.focus();
+  }
+});
 
 // ------------------------------------------------------------
 //  日付まわり

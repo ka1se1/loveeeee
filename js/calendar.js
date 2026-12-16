@@ -12,6 +12,22 @@ import { uploadOnePhoto, photoUrl, renderGallery, setPhotoUsageCheck } from './p
 import { showToast, showError, confirmDialog, isEnter } from './util.js';
 import { registerActions } from './actions.js';
 import { danceMainTime } from './dance.js';
+import {
+  WEEK_START as CAL_WEEK_START,
+  DOW_ORDER as CAL_DOW_ORDER,
+  colOf as calCol,
+  weekStart as calWeekStart,
+  ymd as calYmd,
+  parseYmd as calParse,
+  addDays as calAdd,
+  diffDays as calDiff,
+  todayYmd as calToday,
+  minutesOf as calMin,
+  nthIndex as calNthIndex,
+  nthWeekday as calNthWeekday,
+  expandOccurrences,
+  sortOccurrences as calOccSort
+} from './calendar-core.js';
 
 /* 予定の写真は新旧どちらの形でも開けるようにしておく */
 function calPhotoFull(p) {
@@ -161,14 +177,7 @@ const CAL_REMINDERS = {
     180: '3時間前', 1440: '1日前', 2880: '2日前', 10080: '1週間前'
 };
 const CAL_DOW = ['日', '月', '火', '水', '木', '金', '土']; // getDay() の番号順
-// 週のはじまり（0=日曜 / 1=月曜）。ここだけ変えれば全部がついてくる
-const CAL_WEEK_START = 1;
-// 表示順の曜日番号（月曜はじまりなら [1,2,3,4,5,6,0]）
-const CAL_DOW_ORDER = [0, 1, 2, 3, 4, 5, 6].map(i => (i + CAL_WEEK_START) % 7);
-// その日が週の何列めか
-function calCol(d) { return (d.getDay() - CAL_WEEK_START + 7) % 7; }
-// その日を含む週の初日
-function calWeekStart(d) { return calAdd(d, -calCol(d)); }
+// 週のはじまり・日付計算・くり返し展開は calendar-core.js（テスト対象）
 
 let calView = 'month';
 let calCursor = new Date();
@@ -187,12 +196,6 @@ let calSheetFrom = null;    // 日別シートから開いたときの戻り先
 
 /* ---------- 小道具 ---------- */
 const calPad = n => String(n).padStart(2, '0');
-function calYmd(d) { return d.getFullYear() + '-' + calPad(d.getMonth() + 1) + '-' + calPad(d.getDate()); }
-function calParse(s) { const p = String(s).split('-').map(Number); return new Date(p[0], (p[1] || 1) - 1, p[2] || 1); }
-function calAdd(d, n) { const x = new Date(d.getTime()); x.setDate(x.getDate() + n); return x; }
-function calDiff(a, b) { return Math.round((calParse(b) - calParse(a)) / 86400000); }
-function calToday() { return calYmd(new Date()); }
-function calMin(t) { const p = String(t || '0:00').split(':'); return (+p[0]) * 60 + (+p[1] || 0); }
 function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, c =>
         ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -295,23 +298,6 @@ function calNormalizeAll() {
     events = events.map(calNormalize);
 }
 
-/* ---------- 第N曜日の計算（毎月 第2土曜 など） ---------- */
-// その月の第何週めか。最終週なら -1（第5◯曜 = 最終◯曜 として扱う）
-function calNthIndex(d) {
-    const lastDate = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
-    return (d.getDate() + 7 > lastDate) ? -1 : Math.ceil(d.getDate() / 7);
-}
-function calNthWeekday(y, m, dow, nth) {
-    if (nth > 0) {
-        const first = new Date(y, m, 1);
-        const off = (dow - first.getDay() + 7) % 7;
-        const d = new Date(y, m, 1 + off + (nth - 1) * 7);
-        return d.getMonth() === m ? d : null;
-    }
-    const last = new Date(y, m + 1, 0);
-    const off = (last.getDay() - dow + 7) % 7;
-    return new Date(y, m, last.getDate() - off);
-}
 function calRepeatText(ev) {
     if (ev.repeat === 'none') return '';
     if (ev.repeat === 'weekly' || ev.repeat === 'biweekly') {
@@ -345,101 +331,11 @@ function calMatches(ev) {
     }
     return true;
 }
-function calPush(out, ev, startDate, span, from, to) {
-    const s = startDate, e = calAdd(startDate, span);
-    if (e < from || s > to) return;
-    const sy = calYmd(s);
-    if (ev.exdates.indexOf(sy) !== -1) return;
-    out.push({ ev: ev, sYmd: sy, eYmd: calYmd(e), s: s, e: e });
-}
 function calOccurrences(fromStr, toStr, ignoreFilter) {
     calNormalizeAll();
-    const out = [];
-    const from = calParse(fromStr), to = calParse(toStr);
-    // くり返しを展開する回数の上限。以前は 400 回で、検索中のリスト（長い期間）で
-    // 毎日の予定が1年ちょっとで途切れていました。見る期間ぶんは必ず回します
-    const rangeDays = Math.max(0, calDiff(fromStr, toStr));
-    events.concat(calExternal).forEach(ev => {
-        if (!ignoreFilter && !calMatches(ev)) return;
-        const span = Math.max(0, calDiff(ev.date, ev.endDate));
-        const base = calParse(ev.date);
-        const until = ev.repeatUntil ? calParse(ev.repeatUntil) : null;
-        const limit = until && until < to ? until : to;
-        const guardStart = calAdd(from, -span);
-        let cur, g = 0;
-        switch (ev.repeat) {
-            case 'none':
-                calPush(out, ev, base, span, from, to);
-                break;
-            case 'daily':
-                cur = base < guardStart ? new Date(guardStart.getTime()) : new Date(base.getTime());
-                while (cur <= limit && g++ < rangeDays + span + 400) { if (cur >= base) calPush(out, ev, cur, span, from, to); cur = calAdd(cur, 1); }
-                break;
-            case 'weekly':
-            case 'biweekly': {
-                // 曜日を複数選べる（月・水・金 など）。未指定なら開始日の曜日
-                const step = ev.repeat === 'weekly' ? 7 : 14;
-                const dows = ev.repeatDows.length ? ev.repeatDows : [base.getDay()];
-                let wk = calWeekStart(base);                   // 基準になる週の初日
-                const wkGuard = calAdd(guardStart, -6);
-                if (wk < wkGuard) {
-                    const k = Math.floor((wkGuard - wk) / (step * 86400000));
-                    wk = calAdd(wk, k * step);
-                }
-                while (wk <= limit && g++ < rangeDays / 7 + 400) {
-                    for (let di = 0; di < dows.length; di++) {
-                        const d = calAdd(wk, (dows[di] - CAL_WEEK_START + 7) % 7);
-                        if (d >= base && d <= limit) calPush(out, ev, d, span, from, to);
-                    }
-                    wk = calAdd(wk, step);
-                }
-                break;
-            }
-            case 'monthly': {
-                if (ev.monthlyMode === 'nth') {
-                    // 「毎月 第2土曜」のくり返し
-                    const dow = base.getDay();
-                    const nth = calNthIndex(base);
-                    for (let i = -1; i < 40; i++) {
-                        const ref = new Date(from.getFullYear(), from.getMonth() + i, 1);
-                        const d = calNthWeekday(ref.getFullYear(), ref.getMonth(), dow, nth);
-                        if (!d || d < base || d > limit) continue;
-                        calPush(out, ev, d, span, from, to);
-                        if (d > to) break;
-                    }
-                } else {
-                    const dm = base.getDate();
-                    let y = from.getFullYear(), m = from.getMonth() - 1;
-                    for (let i = 0; i < 40; i++) {
-                        const d = new Date(y, m + i, dm);
-                        if (d.getDate() !== dm) continue;
-                        if (d < base || d > limit) continue;
-                        calPush(out, ev, d, span, from, to);
-                        if (d > to) break;
-                    }
-                }
-                break;
-            }
-            case 'yearly':
-                for (let y = from.getFullYear() - 1; y <= to.getFullYear() + 1; y++) {
-                    let d = new Date(y, base.getMonth(), base.getDate());
-                    // 2/29 の予定は、平年は 2/28 に出す（3/1 にずれないように）
-                    if (d.getMonth() !== base.getMonth()) d = new Date(y, base.getMonth() + 1, 0);
-                    if (d < base || d > limit) continue;
-                    calPush(out, ev, d, span, from, to);
-                }
-                break;
-        }
-    });
-    return out;
-}
-function calOccSort(a, b) {
-    const da = calDiff(a.sYmd, a.eYmd), db = calDiff(b.sYmd, b.eYmd);
-    if (da !== db) return db - da;
-    if (a.sYmd !== b.sYmd) return a.sYmd < b.sYmd ? -1 : 1;
-    const aa = a.ev.allDay ? 0 : 1, bb = b.ev.allDay ? 0 : 1;
-    if (aa !== bb) return aa - bb;
-    return calMin(a.ev.start) - calMin(b.ev.start);
+    const list = events.concat(calExternal)
+        .filter(ev => ignoreFilter || calMatches(ev));
+    return expandOccurrences(list, fromStr, toStr, CAL_WEEK_START);
 }
 function calTimeText(ev) {
     if (ev.allDay) return '終日';
@@ -508,6 +404,34 @@ function calRenderShell() {
     h += '<div id="calBody"></div>';
     return h;
 }
+function calNextOccurrence() {
+    const today = calToday();
+    return calOccurrences(today, calYmd(calAdd(new Date(), 400)), true)
+        .filter(o => o.eYmd >= today)
+        .sort((a, b) => a.sYmd < b.sYmd ? -1 : a.sYmd > b.sYmd ? 1 : calMin(a.ev.start) - calMin(b.ev.start))[0];
+}
+
+/* ホームの「次の予定」プレビュー */
+function renderHomeNext() {
+    const main = document.getElementById('homeNextEvent');
+    const sub = document.getElementById('homeNextEventSub');
+    if (!main || !sub) return;
+    const occ = calNextOccurrence();
+    if (!occ) {
+        main.textContent = '予定はまだありません';
+        sub.textContent = 'タップして追加';
+        return;
+    }
+    const today = calToday();
+    const d = Math.max(0, calDiff(today, occ.sYmd));
+    const dt = calParse(occ.sYmd);
+    const when = (d === 0 ? '今日' : d === 1 ? '明日' : `あと${d}日`) +
+        ` ・ ${dt.getMonth() + 1}/${dt.getDate()}(${CAL_DOW[dt.getDay()]})` +
+        (occ.ev.allDay ? ' 終日' : occ.ev.start ? ' ' + occ.ev.start : '');
+    main.textContent = occ.ev.title;
+    sub.textContent = when + (occ.ev.location ? ' ・ ' + occ.ev.location : '');
+}
+
 function calRenderNextBanner() {
     if (calSearch) return '';
     const today = calToday();
@@ -537,6 +461,7 @@ function renderCalendar() {
     calRenderBody();
     calBindContainer(container);
     calScheduleReminders();
+    renderHomeNext();
 }
 function calRenderBody() {
     const body = document.getElementById('calBody');
@@ -577,7 +502,7 @@ function calRenderMonth() {
     const maxLanes = 4;   // フルブリード化で横幅が増えたぶん、1段多く出す
     // 予定1件の高さ。以前は 17px（1行）で、マスの幅（約50px）から絵文字と
     // 色の点を引くと、名前が1〜2文字しか見えませんでした。2行まで折り返します
-    const LH = 28;
+    const LH = 30;
     const today = calToday();
 
     // 1周目：各週のレーンを計算して行の高さを揃える
@@ -599,8 +524,8 @@ function calRenderMonth() {
         // 週ごとに必要なぶんだけにします。
         // 予定が無い週も、指で押せるだけの高さは残します
         rows[rows.length - 1].h = usedLanes
-            ? usedLanes * LH + (hasOverflow ? 14 : 0)
-            : 12;
+            ? usedLanes * LH + (hasOverflow ? 16 : 0)
+            : 18;
     }
 
     let h = '<div class="cal-dow">';

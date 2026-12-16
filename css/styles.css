@@ -108,8 +108,6 @@
             margin: 0;
         }
 
-
-
         .btn-round {
             background: linear-gradient(135deg, #ff9a9e, #fecfef);
             color: white;
@@ -135,50 +133,13 @@
             background: #ccc;
         }
 
-        .slider {
-            overflow: auto;
-            border-radius: 16px;
-            height: 220px;
-            position: relative;
-            scroll-behavior: smooth;
-            overflow-x: auto;
-            -webkit-overflow-scrolling: touch;
-            scroll-snap-type: x mandatory;
-        }
 
-        .slides {
-            display: flex;
-            gap: 12px;
-            width: 100%;
-            align-items: center;
-            justify-content: flex-start;
-            transition: transform 0.3s ease;
-            padding: 0 20px;
-            box-sizing: border-box;
-        }
 
-        .slides img {
-            height: 220px;
-            width: auto;
-            border-radius: 16px;
-            object-fit: cover;
-            flex-shrink: 0;
-            scroll-snap-align: center;
-            box-shadow: 0 6px 16px rgba(0, 0, 0, 0.15);
 
-            transition: all 0.25s ease;
-            /* ← 追加 */
-            cursor: pointer;
-            /* ← 追加 */
-        }
 
-        .slides img:hover {
-            transform: translateY(-8px) scale(1.05);
-            /* ← 浮いて拡大 */
-            box-shadow: 0 12px 28px rgba(0, 0, 0, 0.25);
-            /* ← 影強く */
-            z-index: 5;
-        }
+
+
+
 
         @keyframes scrollLoop {
             0% {
@@ -190,66 +151,17 @@
             }
         }
 
-        .delete-sheet {
-            position: fixed;
-            bottom: 0;
-            left: 0;
-            width: 100%;
 
-            background: rgba(0, 0, 0, 0.3);
-            display: none;
-            justify-content: center;
-            align-items: flex-end;
 
-            z-index: 9999;
-        }
 
-        .delete-sheet.active {
-            display: flex;
-        }
 
-        .delete-box {
-            width: 100%;
-            background: white;
-            border-top-left-radius: 20px;
-            border-top-right-radius: 20px;
-            padding: 20px;
-            text-align: center;
 
-            animation: slideUp 0.3s ease;
-        }
 
-        .delete-modal {
-            position: fixed;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
 
-            background: rgba(0, 0, 0, 0.3);
-            backdrop-filter: blur(4px);
 
-            display: none;
-            justify-content: center;
-            align-items: center;
 
-            z-index: 9999;
-        }
 
-        .delete-modal.active {
-            display: flex;
-        }
 
-        .delete-card {
-            background: white;
-            padding: 24px;
-            border-radius: 20px;
-            width: 80%;
-            max-width: 300px;
-            text-align: center;
-
-            animation: pop 0.25s ease;
-        }
 
         @keyframes pop {
             from {
@@ -263,25 +175,9 @@
             }
         }
 
-        .delete-btn {
-            width: 100%;
-            padding: 12px;
-            margin-top: 12px;
-            border: none;
-            border-radius: 12px;
-            background: #ff4d6d;
-            color: white;
-            font-weight: bold;
-        }
 
-        .cancel-btn {
-            width: 100%;
-            padding: 12px;
-            margin-top: 8px;
-            border: none;
-            border-radius: 12px;
-            background: #eee;
-        }
+
+
 
         .loading-overlay {
             position: absolute;
@@ -318,20 +214,7 @@
         }
 
         /* 読み込み中アニメーション */
-        .loading-pulse {
-            text-align: center;
-            padding: 40px 20px;
-            color: #ff9a9e;
-            font-weight: bold;
-            font-size: 14px;
-            animation: pulse 1.5s infinite ease-in-out;
-            align-self: center;
-            width: 100%;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            height: 100%;
-        }
+
 
         @keyframes pulse {
             0% {
@@ -391,11 +274,7 @@
             transform: scale(0.97);
         }
 
-        .shop-card.deleting {
-            transform: scale(0.85);
-            opacity: 0;
-            transition: transform 0.25s ease, opacity 0.25s ease;
-        }
+
 
         .shop-title {
             font-weight: bold;
@@ -416,12 +295,7 @@
             margin-bottom: 6px;
         }
 
-        .shop-actions {
-            display: flex;
-            flex-direction: column;
-            gap: 4px;
-            margin-top: auto;
-        }
+
 
         .insta-link {
             font-size: 9px;
@@ -434,14 +308,7 @@
             text-align: center;
         }
 
-        .btn-delete-small {
-            background: #ffe3e6;
-            color: #d81b60;
-            border: none;
-            border-radius: 8px;
-            padding: 4px;
-            font-size: 9px;
-        }
+
 
         .modal-overlay.active {
             display: flex;
@@ -586,14 +453,7 @@
             }
         }
 
-        .btn-like-small {
-            background: #fff0f3;
-            color: #d81b60;
-            border: none;
-            border-radius: 8px;
-            padding: 4px;
-            font-size: 12px;
-        }
+
 
         .btn-save {
             background: #ff9a9e;
@@ -674,130 +534,38 @@
         }
 
         /* 📔 交換日記 */
-        .diary-container {
-            max-height: 300px;
-            overflow-y: auto;
-            padding-right: 5px;
-        }
 
-        .diary-container::-webkit-scrollbar {
-            width: 4px;
-        }
 
-        .diary-container::-webkit-scrollbar-thumb {
-            background: #fad0c4;
-            border-radius: 10px;
-        }
 
-        .diary-entry {
-            background: #fff;
-            border: 1px solid #ffe3e6;
-            border-radius: 16px;
-            padding: 15px;
-            margin-bottom: 12px;
-            position: relative;
-            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.02);
-        }
 
-        .diary-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: baseline;
-            margin-bottom: 10px;
-            border-bottom: 1px dashed #ffe3e6;
-            padding-bottom: 6px;
-        }
 
-        .diary-author {
-            font-weight: bold;
-            font-size: 14px;
-            color: #d81b60;
-        }
 
-        .diary-date {
-            font-size: 10px;
-            color: #999;
-            margin-right: 20px;
-        }
 
-        .diary-content {
-            font-size: 13px;
-            line-height: 1.6;
-            white-space: pre-wrap;
-            word-break: break-word;
-            color: #444;
-        }
 
-        .btn-delete-diary {
-            background: none;
-            border: none;
-            color: #ccc;
-            font-size: 12px;
-            cursor: pointer;
-            padding: 4px;
-            position: absolute;
-            top: 10px;
-            right: 10px;
-        }
+
+
+
+
+
+
+
+
+
 
         /* 💬 返信用のデザイン */
-        .reply-list {
-            margin-top: 10px;
-            padding-top: 10px;
-            border-top: 1px dashed #eee;
-        }
 
-        .reply-entry {
-            background: #fdfdfd;
-            border-radius: 10px;
-            padding: 10px;
-            margin-bottom: 6px;
-            font-size: 12px;
-            position: relative;
-            border-left: 3px solid #ff9a9e;
-        }
 
-        .reply-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: baseline;
-            margin-bottom: 4px;
-        }
 
-        .reply-author {
-            font-weight: bold;
-            color: #e6683c;
-        }
 
-        .reply-date {
-            font-size: 9px;
-            color: #999;
-            margin-right: 15px;
-        }
 
-        .btn-reply {
-            background: #ffe3e6;
-            color: #d81b60;
-            border: none;
-            border-radius: 8px;
-            padding: 6px 12px;
-            font-size: 10px;
-            cursor: pointer;
-            margin-top: 5px;
-            font-weight: bold;
-        }
 
-        .btn-delete-reply {
-            background: none;
-            border: none;
-            color: #ccc;
-            font-size: 10px;
-            cursor: pointer;
-            padding: 2px;
-            position: absolute;
-            top: 5px;
-            right: 5px;
-        }
+
+
+
+
+
+
+
 
         /* ⏳ ボタンが押せない時（保存中）のデザイン */
         .btn-save:disabled {
@@ -989,30 +757,9 @@
         /* ========================================================
            📅 カレンダー v2  (TimeTree風アップグレード)
            ======================================================== */
-        .cal-card.cal-fs {
-            position: fixed;
-            inset: 0;
-            z-index: 1200;
-            margin: 0;
-            width: 100%;
-            max-width: none;
-            border-radius: 0;
-            padding: 14px 12px calc(90px + env(safe-area-inset-bottom));
-            overflow-y: auto;
-            -webkit-overflow-scrolling: touch;
-            background: linear-gradient(180deg, #fff7f8, #fffdfc 40%);
-            backdrop-filter: none;
-            border: none;
-        }
 
-        .cal-card.cal-fs .card-header-actions {
-            position: sticky;
-            top: -14px;
-            z-index: 6;
-            margin: -14px -12px 10px;
-            padding: 14px 12px 10px;
-            background: linear-gradient(180deg, #fff7f8 70%, rgba(255, 247, 248, 0));
-        }
+
+
 
         body.cal-locked {
             overflow: hidden;
@@ -1365,19 +1112,11 @@
         }
 
         .cal-chipev.timed {
-            background: transparent !important;
             color: #5a4850;
             padding-left: 2px;
         }
 
-        .cal-chipev.timed .tdot {
-            display: inline-block;
-            width: 6px;
-            height: 6px;
-            border-radius: 50%;
-            margin-right: 3px;
-            vertical-align: middle;
-        }
+
 
         .cal-more {
             position: absolute;
@@ -1535,9 +1274,7 @@
             -webkit-overflow-scrolling: touch;
         }
 
-        .cal-card.cal-fs .cal-wk-scroll {
-            max-height: 66vh;
-        }
+
 
         .cal-wk-hours .hr {
             height: 44px;
@@ -2549,9 +2286,7 @@
             background: #f7eef1;
         }
 
-        .slides img {
-            background: #f7eef1;
-        }
+
 
 /* ============================================================
    ここから下は作り直しにともなって足したぶん。
@@ -2625,19 +2360,6 @@ header {
 .header-title {
     flex: 1;
     text-align: center;
-}
-
-.header-btn {
-    background: rgba(255, 255, 255, 0.25);
-    border: 1px solid rgba(255, 255, 255, 0.4);
-    border-radius: 20px;
-    padding: 6px 12px;
-    color: #fff;
-    font-size: 12px;
-    font-weight: 700;
-    cursor: pointer;
-    backdrop-filter: blur(4px);
-    min-height: 32px;
 }
 
 /* ---------- 空の状態 ---------- */
@@ -2808,16 +2530,6 @@ header {
     color: #fff;
 }
 
-.link-btn {
-    background: none;
-    border: none;
-    color: var(--pink);
-    font-size: 11.5px;
-    cursor: pointer;
-    text-decoration: underline;
-    padding: 4px;
-}
-
 .section-note {
     font-size: 12.5px;
     line-height: 1.8;
@@ -2836,59 +2548,7 @@ header {
     padding: 10px;
 }
 
-.weather-icon {
-    font-size: 58px;
-    line-height: 1.1;
-}
-
-.weather-label {
-    font-size: 15px;
-    font-weight: 700;
-    color: var(--pink-deep);
-    margin-top: 4px;
-}
-
-.weather-temp {
-    font-size: 30px;
-    font-weight: 800;
-    margin: 6px 0 12px;
-}
-
-.weather-sub {
-    display: flex;
-    justify-content: center;
-    gap: 20px;
-    font-size: 12px;
-    color: var(--ink-soft);
-    margin-bottom: 14px;
-}
-
-.weather-advice {
-    background: linear-gradient(135deg, var(--pink-wash), var(--pink-soft));
-    border-radius: 14px;
-    padding: 12px;
-    font-size: 13px;
-    color: var(--pink-deep);
-    font-weight: 700;
-    margin: 0;
-}
-
-.weather-loc {
-    margin-top: 12px;
-    font-size: 11px;
-    color: var(--ink-faint);
-}
-
 /* ---------- ギャラリー ---------- */
-.gallery-btns {
-    display: flex;
-    gap: 8px;
-    margin-top: 12px;
-}
-
-.gallery-btns button {
-    flex: 1;
-}
 
 .gallery-foot {
     grid-column: 1/-1;
@@ -2989,75 +2649,8 @@ header {
 }
 
 /* ---------- メッセージ ---------- */
-.diary-actions {
-    text-align: right;
-    margin-top: 8px;
-}
-
-.diary-content {
-    white-space: pre-wrap;
-    word-break: break-word;
-}
 
 /* ---------- ボイス ---------- */
-.voice-entry {
-    background: #fff;
-    border: 1px solid var(--pink-soft);
-    border-radius: var(--radius);
-    padding: 12px;
-    margin-bottom: 10px;
-}
-
-.voice-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 8px;
-    gap: 8px;
-}
-
-.voice-author {
-    font-weight: 700;
-    font-size: 13px;
-    color: var(--pink-deep);
-}
-
-.voice-meta {
-    font-size: 10.5px;
-    color: var(--ink-faint);
-}
-
-.voice-audio {
-    width: 100%;
-    border-radius: 8px;
-}
-
-.voice-delete {
-    width: 100%;
-    margin-top: 8px;
-}
-
-.record-box {
-    margin-top: 14px;
-    text-align: center;
-}
-
-.record-btn {
-    background: linear-gradient(135deg, #ff9a9e, #fecfef);
-    color: #fff;
-    border: none;
-    border-radius: 50%;
-    width: 64px;
-    height: 64px;
-    font-size: 28px;
-    cursor: pointer;
-    box-shadow: 0 6px 16px rgba(255, 154, 158, .4);
-}
-
-.record-btn.recording {
-    background: linear-gradient(135deg, #ff4d6d, #ff9a9e);
-    animation: pulse 1s infinite;
-}
 
 .record-status {
     font-size: 12px;
@@ -3065,32 +2658,7 @@ header {
     margin-top: 8px;
 }
 
-.record-name {
-    padding: 12px 16px;
-    border: 1px solid var(--pink-soft);
-    border-radius: var(--radius);
-    font-size: 16px;
-    width: min(80%, 280px);
-    margin: 14px auto 0;
-    display: block;
-    outline: none;
-    background: #fff;
-}
-
 /* ---------- 地図 ---------- */
-.map-card {
-    text-align: center;
-}
-
-.map-card iframe {
-    width: 100%;
-    max-width: 500px;
-    height: 250px;
-    border: none;
-    border-radius: var(--radius);
-    display: block;
-    margin: 12px auto 0;
-}
 
 /* ---------- ゲーム ---------- */
 #gameScreen {
@@ -3624,38 +3192,6 @@ button {
     display: flex;
 }
 
-body.chat-open {
-    overflow: hidden;
-}
-
-.chat-head {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    flex-shrink: 0;
-    padding: calc(env(safe-area-inset-top, 0px) + 12px) 14px 12px;
-    background: rgba(255, 255, 255, .92);
-    backdrop-filter: blur(8px);
-    border-bottom: 1px solid #ffe3e6;
-}
-
-.chat-back {
-    background: none;
-    border: none;
-    font-size: 22px;
-    line-height: 1;
-    color: #d81b60;
-    cursor: pointer;
-    padding: 4px 8px;
-    min-height: 40px;
-}
-
-.chat-head-title {
-    font-size: 15px;
-    font-weight: 700;
-    color: #333;
-}
-
 .chat-head-sub {
     margin-left: auto;
     font-size: 11px;
@@ -3719,53 +3255,17 @@ body.chat-open {
 }
 
 /* ホームに置く、直近だけの抜粋 */
-.chat-preview .chat-bubble {
-    font-size: 13.5px;
-    cursor: default;
-}
-
-.chat-open-btn {
-    display: block;
-    width: 100%;
-    margin-top: 12px;
-    background: #fff;
-    border: 1px solid #ffe3e6;
-    color: #d81b60;
-    border-radius: 14px;
-    padding: 11px;
-    font-size: 13px;
-    font-weight: 700;
-    cursor: pointer;
-    min-height: 44px;
-}
 
 /* 会話画面を開いているあいだの重なり順。
    モーダルとハートのボタンが会話の下に潜らないようにする */
-body.chat-open .modal-overlay {
-    z-index: 2100;
-}
-
-body.chat-open .love-float-btn,
-body.chat-open .cal-fab {
-    display: none;
-}
 
 /* 会話画面を開いているあいだは、後ろのホーム画面そのものを消す。
    これまでは「会話画面が画面全体を覆っているはず」という前提で
    隙間を防いでいましたが、iOS はキーボードの出し入れでレイアウトを
    作り替えるため、その前提が崩れることがありました。
    後ろに何も無ければ、隙間ができても見えるものがありません。 */
-body.chat-open>header,
-body.chat-open #homeScreen,
-body.chat-open #gameScreen,
-body.chat-open .countdown-container {
-    display: none !important;
-}
 
 /* キーボードが出ているあいだは、下端の余白（ホームバー用）が不要になる */
-body.chat-open.keyboard-up .chat-input {
-    padding-bottom: 10px;
-}
 
 /* ============================================================
    ホームの整理
@@ -3823,11 +3323,6 @@ body.chat-open.keyboard-up .chat-input {
 }
 
 /* 削除は、内容と同じ大きさで並べない。押しやすい一等地を渡さない */
-.voice-foot {
-    display: flex;
-    justify-content: flex-end;
-    margin-top: 8px;
-}
 
 /* ============================================================
    お店カードの力関係を直す
@@ -3969,14 +3464,6 @@ header {
     letter-spacing: .04em;
 }
 
-.header-btn {
-    background: var(--surface-2);
-    border: 1px solid var(--line);
-    color: var(--ink-2);
-    border-radius: 10px;
-    backdrop-filter: none;
-}
-
 /* ---------- カード ---------- */
 .card {
     background: var(--surface);
@@ -4101,10 +3588,6 @@ select {
 }
 
 /* ---------- 読み込み中・空っぽ ---------- */
-.loading-pulse {
-    color: var(--ink-3);
-    font-weight: 700;
-}
 
 .empty-state {
     color: var(--ink-3);
@@ -4144,39 +3627,6 @@ select {
 /* ---------- 天気 ---------- */
 .weather-box {
     padding: 4px;
-}
-
-.weather-icon {
-    font-size: 44px;
-}
-
-.weather-label {
-    color: var(--ink-2);
-    font-size: 13px;
-    font-weight: 700;
-}
-
-.weather-temp {
-    font-size: 34px;
-    color: var(--ink);
-    margin: 2px 0 10px;
-}
-
-.weather-sub {
-    color: var(--ink-2);
-    font-size: 12px;
-}
-
-.weather-advice {
-    background: var(--accent-soft);
-    border: 1px solid var(--accent-line);
-    color: var(--accent);
-    font-size: 12.5px;
-}
-
-.weather-loc {
-    color: var(--ink-3);
-    font-size: 11.5px;
 }
 
 /* ---------- 記念日 ---------- */
@@ -4252,25 +3702,8 @@ select {
 }
 
 /* ---------- ボイス ---------- */
-.voice-entry {
-    background: var(--surface);
-    border: 1px solid var(--line);
-}
-
-.voice-author {
-    color: var(--ink);
-    font-size: 13px;
-}
 
 /* 10.5px で 2.25:1 しかなかった */
-.voice-meta {
-    color: var(--ink-2);
-    font-size: 12px;
-}
-
-.record-btn {
-    box-shadow: 0 6px 16px rgba(194, 24, 91, .22) !important;
-}
 
 .record-status {
     color: var(--ink-2);
@@ -4281,15 +3714,6 @@ select {
 /* 吹き出しの色は測って決めたばかりなので、地だけ合わせます */
 .chat-screen {
     background: var(--bg);
-}
-
-.chat-head {
-    background: rgba(255, 255, 255, .92);
-    border-bottom: 1px solid var(--line);
-}
-
-.chat-head-title {
-    color: var(--ink);
 }
 
 .chat-head-sub {
@@ -4310,10 +3734,6 @@ select {
 .chat-send,
 .chat-group.me .chat-bubble {
     background: var(--accent);
-}
-
-.chat-back {
-    color: var(--accent);
 }
 
 .chat-group.them .chat-bubble {
@@ -4340,16 +3760,6 @@ select {
 .chat-more {
     background: var(--surface);
     border: 1px solid var(--line);
-    color: var(--accent);
-}
-
-.chat-preview .chat-bubble {
-    font-size: 13.5px;
-}
-
-.chat-open-btn {
-    background: var(--surface);
-    border: 1px solid var(--accent-line);
     color: var(--accent);
 }
 
@@ -4760,118 +4170,14 @@ select {
 }
 
 /* --- いま --- */
-.wx-now {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-}
-
-.wx-now-icon {
-    font-size: 38px;
-    line-height: 1;
-    flex-shrink: 0;
-}
-
-.wx-now-main {
-    flex: 1;
-    min-width: 0;
-}
-
-.wx-now-temp {
-    font-size: 30px;
-    font-weight: 800;
-    color: var(--ink);
-    line-height: 1.1;
-}
-
-.wx-now-label {
-    font-size: 13px;
-    font-weight: 700;
-    color: var(--ink-2);
-    margin-top: 1px;
-}
-
-.wx-now-sub {
-    font-size: 12px;
-    color: var(--ink-2);
-    margin-top: 3px;
-}
-
-.wx-loc {
-    font-size: 11px;
-    color: var(--ink-2);
-    align-self: flex-start;
-    background: var(--surface-2);
-    border-radius: 20px;
-    padding: 3px 9px;
-    white-space: nowrap;
-}
 
 /* --- 段の見出し --- */
-.wx-head {
-    font-size: 11.5px;
-    font-weight: 700;
-    color: var(--ink-2);
-    margin: 16px 0 8px;
-    padding-top: 12px;
-    border-top: 1px solid var(--line);
-}
 
 /* --- 時間帯 / 3日 の横並び --- */
-.wx-row {
-    display: flex;
-    gap: 6px;
-}
-
-.wx-cell {
-    flex: 1;
-    min-width: 0;
-    text-align: center;
-    background: var(--surface-2);
-    border-radius: 12px;
-    padding: 8px 4px;
-}
 
 /* もう過ぎた時間帯は、あることは分かる程度に */
-.wx-cell.past {
-    opacity: .45;
-}
-
-.wx-cell-head {
-    font-size: 11px;
-    color: var(--ink-2);
-    font-weight: 700;
-}
-
-.wx-cell-icon {
-    font-size: 20px;
-    line-height: 1.4;
-}
-
-.wx-cell-temp {
-    font-size: 13px;
-    font-weight: 700;
-    color: var(--ink);
-    white-space: nowrap;
-}
-
-.wx-min {
-    color: var(--ink-2);
-    font-weight: 400;
-}
-
-.wx-rain {
-    font-size: 11px;
-    color: var(--ink-2);
-    margin-top: 1px;
-}
 
 /* 降りそうなときだけ色を変える */
-.wx-rain.wet {
-    color: #1f6aa5;
-    font-weight: 700;
-}
-
 
 /* リストビューの「もっと先まで見る」 */
 .cal-list-more {
@@ -5398,16 +4704,6 @@ header {
     letter-spacing: .01em;
 }
 
-.header-btn {
-    background: var(--color-surface-muted);
-    border: 1px solid var(--color-border);
-    color: var(--color-text-secondary);
-    border-radius: 999px;
-    min-height: 32px;
-    padding: 6px 12px;
-    font-family: inherit;
-}
-
 .container {
     padding: var(--space-4) var(--space-4) var(--space-6);
     max-width: 600px;
@@ -5479,13 +4775,6 @@ a:focus-visible {
     border-radius: var(--radius-md);
     font-weight: 700;
     min-height: 46px;
-}
-
-.record-btn {
-    background: var(--color-accent) !important;
-    font-size: 14px;
-    font-weight: 700;
-    box-shadow: var(--shadow-float);
 }
 
 .new-badge {
@@ -5624,9 +4913,6 @@ body.in-game .love-float-btn {
 }
 
 /* 全画面カレンダーはタブより上。中の余白もタブぶんは要らない */
-.cal-card.cal-fs {
-    padding-bottom: calc(90px + env(safe-area-inset-bottom));
-}
 
 /* ---------- 今日の1枚 ---------- */
 .today-card {
@@ -5779,11 +5065,6 @@ body.in-game .love-float-btn {
 }
 
 /* ---------- 読み込み表示 ---------- */
-.loading-pulse {
-    color: var(--color-text-tertiary);
-    font-weight: 600;
-    font-size: var(--text-sub);
-}
 
 .empty-state {
     color: var(--color-text-tertiary);
@@ -6137,11 +5418,6 @@ body.in-game .love-header-btn { display: inline-flex; }
     .sk-line, .sk-tile { animation: none; }
 }
 /* 大きな空白の「読み込み中…」を残さない */
-.loading-pulse {
-    padding: 12px;
-    height: auto;
-    min-height: 0;
-}
 
 /* ---------- 8. 予定タブ フルブリード ---------- */
 body[data-tab="schedule"] .container {
@@ -6601,15 +5877,9 @@ button.list-row { cursor: pointer; }
         display: none;
     }
 
-    .delete-sheet {
-        align-items: center;
-    }
 
-    .delete-box {
-        width: min(440px, calc(100% - 32px));
-        border-radius: 24px;
-        box-sizing: border-box;
-    }
+
+
 
     .auth-card {
         width: min(92vw, 400px);
@@ -7079,4 +6349,770 @@ button:active, [role="button"]:active {
     .tab-bar { background: #fff; border-top-color: #c9a7b4; }
     .tab-btn { color: #6b4a56; }
     .tab-btn.is-active { color: var(--color-accent); }
+}
+
+/* ============================================================
+   全体ポリッシュ（2026-12-16）
+   ホームのプレビュー／記録／オフライン表示を追加し、
+   スマホ（特にカレンダー）の文字と余白を見やすくします。
+   ============================================================ */
+
+/* ---------- ホーム：次の予定・最新のメッセージ ---------- */
+.home-preview {
+    position: relative;
+    display: flex;
+    width: 100%;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 3px;
+    padding-right: 44px;
+    text-align: left;
+    font-family: inherit;
+    color: var(--color-text);
+    cursor: pointer;
+    box-sizing: border-box;
+}
+
+.home-preview::after {
+    content: "›";
+    position: absolute;
+    top: 50%;
+    right: 18px;
+    transform: translateY(-50%);
+    color: var(--color-text-tertiary);
+    font-size: 24px;
+    line-height: 1;
+}
+
+.home-preview-label {
+    color: var(--color-accent);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: .04em;
+}
+
+.home-preview-main {
+    display: -webkit-box;
+    max-width: 100%;
+    overflow: hidden;
+    font-size: 16px;
+    font-weight: 700;
+    line-height: 1.45;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+}
+
+.home-preview-sub {
+    max-width: 100%;
+    overflow: hidden;
+    color: var(--color-text-secondary);
+    font-size: 13px;
+    line-height: 1.5;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+/* ---------- その他：ふたりの記録 ---------- */
+.stats-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.stat {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    align-items: center;
+    gap: 1px;
+    padding: 14px 4px 12px;
+    border-radius: var(--radius-md);
+    background: var(--color-surface-muted);
+    text-align: center;
+}
+
+.stat-num {
+    color: var(--color-text);
+    font-size: 22px;
+    font-weight: 800;
+    line-height: 1.15;
+    font-variant-numeric: tabular-nums;
+}
+
+.stat-label {
+    color: var(--color-text-secondary);
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+/* ---------- お店：文字とページ送りドット ---------- */
+.shop-card {
+    padding: 15px;
+}
+
+.shop-card h3.shop-title,
+.shop-title {
+    font-size: 16px;
+    line-height: 1.45;
+}
+
+.shop-card .shop-note,
+.shop-note {
+    font-size: 13px;
+    line-height: 1.65;
+}
+
+.shop-card .insta-link,
+.shop-card .btn-chip {
+    min-height: 34px;
+    font-size: 12.5px;
+}
+
+.shop-dots {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 18px;
+    margin-top: 10px;
+}
+
+.shop-dots:empty {
+    min-height: 0;
+    margin-top: 0;
+}
+
+.shop-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 999px;
+    background: #e3d5dc;
+    transition: width .2s ease, background .2s ease;
+}
+
+.shop-dot.on {
+    width: 18px;
+    background: var(--color-accent);
+}
+
+/* ---------- 写真：検索と追加を同じ行に ---------- */
+#panel-photos > .card {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: 10px;
+}
+
+#panel-photos .card-header-actions {
+    grid-column: 2;
+    grid-row: 1;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-bottom: 0;
+}
+
+#panel-photos .photo-search {
+    grid-column: 1;
+    grid-row: 1;
+    margin-bottom: 0;
+}
+
+#panel-photos .photo-search-count {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    margin: 8px 2px 12px;
+    color: var(--color-text-secondary);
+    font-size: 12.5px;
+}
+
+#panel-photos .gallery-wrap {
+    grid-column: 1 / -1;
+    grid-row: 3;
+}
+
+.photo-search input {
+    min-height: 46px;
+}
+
+.gallery-day-head {
+    font-size: 14.5px;
+}
+
+.gallery-day-count {
+    font-size: 12px;
+}
+
+/* ---------- メッセージ：相手名と本文 ---------- */
+.messages-title {
+    min-width: 0;
+    margin: 0;
+    overflow: hidden;
+    font-size: 17px;
+    font-weight: 700;
+    line-height: 1.35;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.messages-badges {
+    margin-left: auto;
+}
+
+.chat-head-sub {
+    margin-left: 8px;
+    color: var(--color-text-secondary);
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.chat-bubble {
+    padding: 10px 14px;
+    font-size: 15px;
+    line-height: 1.6;
+}
+
+.chat-name,
+.chat-day {
+    font-size: 12px;
+}
+
+.chat-time {
+    font-size: 11.5px;
+}
+
+.chat-quote {
+    font-size: 12.5px;
+}
+
+.chat-send {
+    height: 44px;
+    font-size: 14.5px;
+}
+
+/* ---------- 共通の読みやすさ ---------- */
+.list-row-title {
+    font-size: 15.5px;
+}
+
+.list-row-sub {
+    font-size: 12.5px;
+}
+
+.wx-strip {
+    font-size: 15px;
+}
+
+.weather-refresh {
+    min-height: 38px;
+    font-size: 12.5px;
+}
+
+.countdown-item {
+    font-size: 14px;
+}
+
+.countdown-number {
+    font-size: 24px;
+}
+
+.anniv-row {
+    padding: 10px 12px;
+}
+
+.anniv-title {
+    font-size: 15px;
+}
+
+.anniv-date {
+    font-size: 12.5px;
+}
+
+.anniv-count {
+    font-size: 14px;
+}
+
+/* ---------- オフライン表示 ---------- */
+.offline-banner {
+    position: fixed;
+    left: 50%;
+    bottom: calc(var(--tab-bar-height) + 14px + env(safe-area-inset-bottom));
+    z-index: 950;
+    width: max-content;
+    max-width: calc(100% - 32px);
+    transform: translateX(-50%);
+    padding: 10px 14px;
+    border-radius: 999px;
+    background: #3d3438;
+    color: #fff;
+    box-shadow: var(--shadow-float);
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.4;
+    text-align: center;
+    box-sizing: border-box;
+}
+
+.offline-banner[hidden] {
+    display: none;
+}
+
+/* ---------- カレンダー：選択状態と補助文字 ---------- */
+.cal-seg {
+    padding: 3px;
+    border-radius: 999px;
+}
+
+.cal-seg button {
+    border-radius: 999px;
+}
+
+.cal-seg button.on {
+    background: var(--color-accent-soft);
+    color: var(--color-accent);
+    box-shadow: inset 0 0 0 1px var(--accent-line);
+}
+
+.cal-chip {
+    min-height: 34px;
+    padding: 6px 11px;
+    font-size: 12.5px;
+}
+
+.cal-chip .dot {
+    width: 9px;
+    height: 9px;
+}
+
+.cal-av {
+    width: 20px;
+    height: 20px;
+    font-size: 11px;
+}
+
+.cal-next .tx b {
+    font-size: 14px;
+}
+
+.cal-next .tx span {
+    font-size: 12.5px;
+}
+
+.cal-next .cd span {
+    font-size: 10px;
+}
+
+.cal-month-2l .cal-chipev {
+    height: 28px;
+    padding: 1px 3px 1px 4px;
+    border-radius: 6px;
+    font-size: 10.5px;
+    line-height: 13.5px;
+}
+
+.cal-chip-who {
+    font-size: 8.5px;
+}
+
+.cal-more {
+    height: 16px;
+    padding-left: 5px;
+    font-size: 10.5px;
+    line-height: 16px;
+}
+
+/* ---------- スマホ（〜767px） ---------- */
+@media (max-width: 767px) {
+    :root {
+        --text-tab: 11px;
+        --tab-bar-height: 60px;
+    }
+
+    .container {
+        padding: 14px 12px 28px;
+    }
+
+    .card {
+        padding: 18px 14px;
+        margin-bottom: 14px;
+    }
+
+    .header-title {
+        font-size: 18px;
+    }
+
+    .love-header-btn {
+        min-height: 38px;
+    }
+
+    .btn-round {
+        width: 40px;
+        height: 40px;
+        font-size: 20px;
+    }
+
+    .home-preview {
+        padding: 16px 42px 16px 14px;
+    }
+
+    .gallery-grid,
+    .skeleton-grid {
+        gap: 7px;
+    }
+
+    /* カレンダーの操作列を2段に分け、年月と表示切替を窮屈にしない */
+    .cal-card {
+        padding: 10px 10px calc(var(--space-6) + 64px);
+    }
+
+    .cal-toolbar {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        grid-template-areas:
+            "nav nav"
+            "seg today";
+        align-items: center;
+        column-gap: 8px;
+        row-gap: 8px;
+        min-height: 0;
+        padding-right: 0;
+        margin-bottom: 10px;
+    }
+
+    .cal-nav {
+        grid-area: nav;
+        justify-content: flex-start;
+        min-width: 0;
+        margin-right: 88px;
+    }
+
+    .cal-nav button {
+        width: 38px;
+        height: 42px;
+        font-size: 22px;
+    }
+
+    .cal-title {
+        flex: 0 1 auto;
+        font-size: 19px;
+        line-height: 1.25;
+        white-space: nowrap;
+    }
+
+    .cal-seg {
+        grid-area: seg;
+        justify-self: start;
+        margin-left: 0;
+    }
+
+    .cal-seg button {
+        height: 36px;
+        padding: 0 11px;
+        font-size: 13.5px;
+    }
+
+    .cal-today-btn {
+        grid-area: today;
+        justify-self: end;
+        height: 38px;
+        padding: 0 13px;
+        font-size: 13.5px;
+    }
+
+    .cal-chips {
+        gap: 7px;
+        padding: 1px 1px 7px;
+        margin-bottom: 3px;
+    }
+
+    .dance-strip-text {
+        font-size: 14px;
+        line-height: 1.45;
+        white-space: normal;
+        overflow: visible;
+        text-overflow: clip;
+    }
+
+    .dance-row {
+        font-size: 14.5px;
+    }
+
+    .dance-genre,
+    .dance-own,
+    .dance-note {
+        font-size: 12.5px;
+    }
+
+    /* 月表示：曜日・日付・予定名を一段大きく */
+    .cal-dow {
+        margin-bottom: 3px;
+    }
+
+    .cal-dow div {
+        padding: 6px 0 4px;
+        font-size: 11.5px;
+        line-height: 1.3;
+    }
+
+    .cal-week {
+        padding-bottom: 5px;
+    }
+
+    .cal-daycell {
+        padding: 6px 0 3px;
+    }
+
+    .cal-daynum {
+        min-width: 26px;
+        height: 26px;
+        font-size: 13.5px;
+        line-height: 1;
+    }
+
+    /* 祝日名はマスを圧迫するので、スマホでは日付の色で示す */
+    .cal-holname {
+        display: none;
+    }
+
+    .cal-lanes {
+        margin-top: 2px;
+    }
+
+    /* 誰の予定かは選択日パネルで分かるので、スマホの月表示では
+       絵文字より予定名の文字数を優先する */
+    .cal-chip-who {
+        display: none;
+    }
+
+    .cal-month-2l .cal-chipev {
+        padding: 1px 2px 1px 3px;
+        font-size: 10px;
+        line-height: 13px;
+        letter-spacing: -0.2px;
+    }
+
+    /* 選択日の予定一覧 */
+    .cal-daypanel {
+        margin-top: 16px;
+        padding-top: 14px;
+        padding-bottom: 72px;
+    }
+
+    .cal-daypanel-head {
+        margin-bottom: 10px;
+    }
+
+    .cal-daypanel-head b {
+        font-size: 16px;
+    }
+
+    .cal-daypanel-head span {
+        font-size: 12px;
+    }
+
+    .cal-ev {
+        gap: 11px;
+        padding: 13px 14px;
+        margin-bottom: 9px;
+    }
+
+    .cal-ev .time {
+        flex-basis: 52px;
+        padding-top: 2px;
+        font-size: 12px;
+        line-height: 1.45;
+    }
+
+    .cal-ev .body b {
+        font-size: 15px;
+        line-height: 1.45;
+    }
+
+    .cal-ev .body .meta {
+        margin-top: 4px;
+        font-size: 12.5px;
+        line-height: 1.5;
+    }
+
+    .cal-empty {
+        padding: 22px 0;
+        font-size: 14px;
+    }
+
+    /* 週表示・リスト表示 */
+    .cal-wk-head,
+    .cal-wk-allday,
+    .cal-wk-scroll {
+        grid-template-columns: 34px repeat(7, minmax(0, 1fr));
+    }
+
+    .cal-wk-allday,
+    .cal-wk-scroll {
+        grid-template-columns: 34px minmax(0, 1fr);
+    }
+
+    .cal-wk-head .h {
+        padding: 5px 0 7px;
+    }
+
+    .cal-wk-head .h small {
+        font-size: 11px;
+    }
+
+    .cal-wk-head .h b {
+        width: 26px;
+        height: 26px;
+        font-size: 14px;
+    }
+
+    .cal-wk-allday .lbl {
+        font-size: 11px;
+    }
+
+    .cal-wk-hours .hr {
+        font-size: 10.5px;
+    }
+
+    .cal-wk-ev {
+        padding: 3px 4px;
+        font-size: 10.5px;
+        line-height: 1.3;
+    }
+
+    .cal-wk-ev b {
+        font-size: 9.5px;
+    }
+
+    .cal-list-date {
+        flex-basis: 44px;
+    }
+
+    .cal-list-date b {
+        font-size: 20px;
+    }
+
+    .cal-list-date small {
+        font-size: 11px;
+    }
+
+    .cal-mon-sep {
+        font-size: 12.5px;
+    }
+
+    .cal-fab {
+        right: 16px;
+        bottom: calc(var(--tab-bar-height) + 14px + env(safe-area-inset-bottom));
+        width: 52px;
+        height: 52px;
+        font-size: 26px;
+    }
+
+    .messages-title {
+        font-size: 16px;
+    }
+
+    .chat-embedded .chat-scroll {
+        padding-right: 14px;
+        padding-left: 14px;
+    }
+}
+
+/* ---------- タブレット・PCの配置 ---------- */
+@media (min-width: 768px) {
+    #panel-home {
+        grid-template-rows: auto auto auto auto 1fr;
+        grid-template-areas:
+            "today weather"
+            "today countdown"
+            "today next"
+            "today latest"
+            "today .";
+    }
+
+    #panel-home .today-card {
+        grid-area: today;
+    }
+
+    /* 写真がまだ無いときは、空の左列を残さず1列に寄せる */
+    #panel-home:has(.today-card[hidden]) {
+        grid-template-columns: minmax(0, 760px);
+        justify-content: center;
+        grid-template-areas:
+            "weather"
+            "countdown"
+            "next"
+            "latest";
+    }
+
+    #panel-home .weather-strip-card {
+        grid-area: weather;
+    }
+
+    #panel-home .countdown-container {
+        grid-area: countdown;
+    }
+
+    #panel-home .home-preview[data-arg="schedule"] {
+        grid-area: next;
+    }
+
+    #panel-home .home-preview[data-arg="messages"] {
+        grid-area: latest;
+    }
+
+    #panel-photos > .card {
+        grid-template-columns: minmax(320px, 560px) auto;
+        justify-content: space-between;
+    }
+
+    #panel-photos .photo-search {
+        max-width: 560px;
+    }
+
+    .cal-month-2l .cal-chipev {
+        height: 28px;
+        line-height: 13.5px;
+    }
+}
+
+@media (min-width: 1024px) {
+    #panel-more {
+        grid-template-areas:
+            "menu stats"
+            "shops shops";
+    }
+
+    #panel-more .list-card {
+        grid-area: menu;
+    }
+
+    #panel-more .stats-card {
+        grid-area: stats;
+    }
+
+    #panel-more > section:nth-of-type(3) {
+        grid-area: shops;
+    }
+
+    .cal-week {
+        min-height: 80px;
+    }
+
+    .cal-month-2l .cal-chipev {
+        font-size: 11.5px;
+        line-height: 13.5px;
+    }
+
+    .offline-banner {
+        left: calc(50% + var(--sidebar-width) / 2);
+        bottom: 28px;
+    }
+}
+
+@media (min-width: 768px) and (max-width: 1023px) {
+    /* タブレットでも絵文字だけ2行目に落ちるので、予定名を優先する */
+    .cal-chip-who {
+        display: none;
+    }
 }

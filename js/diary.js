@@ -7,7 +7,7 @@
 //   ・削除は id
 // ============================================================
 import { userId, userName } from './supabase.js';
-import { state, addDiary, removeDiary, addReply, removeReply, on } from './data.js';
+import { state, addDiary, removeDiary, addReply, removeReply, on, history, loadOlderMessages } from './data.js';
 import {
   $, el, clear, emptyState, val, setVal, showToast, showError,
   confirmDialog, openModal, closeModal, withBusy
@@ -174,7 +174,30 @@ function renderChat({ keepScroll } = {}) {
   const all = timeline();
 
   const count = $('chatHeadCount');
-  if (count) count.textContent = all.length ? `${all.length}件` : '';
+  if (count) count.textContent = all.length ? `${all.length}${history.hasMore ? '+' : ''}件` : '';
+
+  // ヘッダーには相手の名前を出す（最新の相手の発言から）
+  const title = $('chatHeadTitle');
+  if (title) {
+    const partner = [...all].reverse().find(item => !isMine(item.row) && norm(item.row.author));
+    title.textContent = partner ? `${norm(partner.row.author)}とのメッセージ` : 'ふたりのメッセージ';
+  }
+
+  // ホームの「最新のメッセージ」プレビュー
+  const latest = all[all.length - 1];
+  const homeMain = $('homeLatestMessage');
+  const homeSub = $('homeLatestMessageSub');
+  if (homeMain && homeSub) {
+    if (!latest) {
+      homeMain.textContent = 'まだメッセージがありません';
+      homeSub.textContent = 'タップして書く';
+    } else {
+      homeMain.textContent = latest.kind === 'voice'
+        ? 'ボイスメッセージ'
+        : String(latest.row.content || '').replace(/\s+/g, ' ');
+      homeSub.textContent = `${norm(latest.row.author) || ''} ・ ${dayLabel(latest.at)} ${clockLabel(latest.at)}`;
+    }
+  }
 
   if (!all.length) {
     list.appendChild(emptyState('まだメッセージがありません。\n下の欄に書くか、マイクで録音してみてください'));
@@ -191,6 +214,22 @@ function renderChat({ keepScroll } = {}) {
         // 遡ったとき、いま読んでいた位置がずれないようにする
         const keep = scroller.scrollHeight - scroller.scrollTop;
         showing += PAGE;
+        renderChat({ keepScroll: true });
+        scroller.scrollTop = scroller.scrollHeight - keep;
+      }
+    }));
+  } else if (history.hasMore) {
+    // 手元ぶんは全部出した。続きはサーバーから取る
+    list.appendChild(el('button', {
+      class: 'chat-more',
+      text: history.loading ? '読み込み中…' : '以前のメッセージを読み込む',
+      onclick: async () => {
+        const keep = scroller.scrollHeight - scroller.scrollTop;
+        try {
+          if (await loadOlderMessages()) showing += PAGE;
+        } catch (e) {
+          showError('以前のメッセージを読み込めませんでした', e);
+        }
         renderChat({ keepScroll: true });
         scroller.scrollTop = scroller.scrollHeight - keep;
       }

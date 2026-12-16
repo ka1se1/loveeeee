@@ -70,16 +70,34 @@ export function renderShops() {
   if (!box) return;
   clear(box);
 
+  // ページ送りのドット（横スクロール位置に追随）
+  let dots = $('shopDots');
+  if (!dots) {
+    dots = el('div', { class: 'shop-dots', id: 'shopDots', 'aria-hidden': 'true' });
+    box.after(dots);
+    box.addEventListener('scroll', () => {
+      const page = Math.round(box.scrollLeft / Math.max(1, box.clientWidth));
+      [...dots.children].forEach((dot, i) => dot.classList.toggle('on', i === page));
+    }, { passive: true });
+  }
+  clear(dots);
+
   if (!state.shops.length) {
     box.appendChild(emptyState('まだお店がありません。\n右上の＋から追加してみてください'));
     return;
   }
 
   // 横スクロールで1ページずつ。1ページに4件入れます。
+  const pages = Math.ceil(state.shops.length / PER_PAGE);
   for (let i = 0; i < state.shops.length; i += PER_PAGE) {
     const page = el('div', { class: 'shop-page' });
     state.shops.slice(i, i + PER_PAGE).forEach(s => page.appendChild(shopNode(s)));
     box.appendChild(page);
+  }
+  if (pages > 1) {
+    for (let i = 0; i < pages; i++) {
+      dots.appendChild(el('span', { class: 'shop-dot' + (i === 0 ? ' on' : '') }));
+    }
   }
 }
 
