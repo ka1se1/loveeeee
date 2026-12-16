@@ -6944,3 +6944,139 @@ button.list-row { cursor: pointer; }
         max-width: 1240px;
     }
 }
+
+/* ============================================================
+   apple-design polish（2026-12-16）
+   Emil Kowalski「apple-design」原則の適用層。
+   1. Response: 押した瞬間（pointer-down相当の:active）に反応
+   2. Springs相当: 減衰の効いた cubic-bezier で短く収束
+   3. Spatial consistency: シートは下から、モーダルは中心から
+   4. Materials: タブ/ヘッダーは半透明+blur、reduced-transparency対応
+   5. Reduced motion: 移動をやめて短いクロスフェードに
+   ============================================================ */
+:root {
+    --ease-spring: cubic-bezier(.32, .72, .24, 1);   /* 臨界減衰寄り、跳ねない */
+    --ease-out-soft: cubic-bezier(.22, .61, .36, 1);
+    --press-scale: .97;
+    --dur-press: 100ms;
+    --dur-enter: 280ms;
+}
+
+html {
+    -webkit-tap-highlight-color: transparent;
+    overscroll-behavior-y: none;
+}
+body { overscroll-behavior-y: none; }
+
+/* --- 1. 押下フィードバック: 全インタラクティブ要素に即時反応 --- */
+button, [role="button"], a, .list-row, .shop-card, .gallery-item,
+.today-photo-img, .cal-day, .chip, summary {
+    touch-action: manipulation; /* ダブルタップズーム待ちを消す */
+}
+button, [role="button"] {
+    transition: transform var(--dur-press) ease-out,
+                opacity var(--dur-press) ease-out,
+                background-color 150ms ease, color 150ms ease;
+}
+button:active, [role="button"]:active {
+    transform: scale(var(--press-scale));
+}
+/* 大きい面は縮みすぎない */
+.list-row:active, .shop-card:active { transform: scale(.99); }
+.gallery-item:active, .today-photo-img:active { transform: scale(.985); opacity: .92; }
+.gallery-item, .today-photo-img {
+    transition: transform var(--dur-press) ease-out, opacity var(--dur-press) ease-out;
+}
+/* タブは面でなくアイコン+ラベルが沈む */
+.tab-btn:active { transform: none; opacity: 1; }
+.tab-btn svg, .tab-btn span {
+    transition: transform var(--dur-press) ease-out, opacity var(--dur-press) ease-out;
+}
+.tab-btn:active svg { transform: scale(.88); }
+.tab-btn:active span { opacity: .55; }
+.tab-btn.is-active svg { transform: scale(1.06); }
+.tab-btn.is-active:active svg { transform: scale(.94); }
+
+/* キーボード操作時のみフォーカスリング（PC） */
+:focus { outline: none; }
+:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+    border-radius: 6px;
+}
+
+/* --- 2. タブ切替: 即時切替のまま、内容だけ短くフェード+浮上 --- */
+@keyframes panelIn {
+    from { opacity: 0; transform: translateY(6px); }
+    to   { opacity: 1; transform: translateY(0); }
+}
+[data-tab-panel]:not([hidden]) {
+    animation: panelIn 220ms var(--ease-out-soft);
+}
+
+/* --- 3. モーダル/シート/ダイアログ: 出入りの方向を一致させる --- */
+@keyframes modalIn {
+    from { opacity: 0; transform: scale(.96) translateY(8px); }
+    to   { opacity: 1; transform: scale(1) translateY(0); }
+}
+.modal-overlay.active { animation: fadeIn 180ms ease-out; }
+.modal-overlay.active .modal-content {
+    animation: modalIn var(--dur-enter) var(--ease-spring);
+    transform-origin: center;
+}
+.dlg-overlay { animation: fadeIn 180ms ease-out; }
+.dlg-card { animation: modalIn 240ms var(--ease-spring); }
+.cal-sheet.active .cal-sheet-panel {
+    animation: sheetUp 320ms var(--ease-spring);
+}
+.cal-sheet-panel { overscroll-behavior: contain; }
+.modal-content { overscroll-behavior: contain; }
+
+/* トースト: 下から勢いよく、跳ねずに収束 */
+.toast {
+    transition: opacity 200ms ease-out, transform 260ms var(--ease-spring);
+}
+
+/* --- 4. 素材: 浮遊クロームは半透明+blur、境界は柔らかく --- */
+.tab-bar {
+    background: rgba(255, 255, 255, .82);
+    -webkit-backdrop-filter: blur(20px) saturate(180%);
+    backdrop-filter: blur(20px) saturate(180%);
+}
+@media (min-width: 1024px) {
+    .tab-bar {
+        background: rgba(255, 255, 255, .88);
+    }
+}
+
+/* --- 5. タイポグラフィ: 大きい文字は詰め、小さい文字は開く --- */
+.header-title, .splash-content h1 { letter-spacing: -.01em; }
+.tab-btn span { letter-spacing: .02em; }
+
+/* --- 6. アクセシビリティ設定への追随 --- */
+@media (prefers-reduced-motion: reduce) {
+    [data-tab-panel]:not([hidden]),
+    .modal-overlay.active .modal-content,
+    .dlg-card, .cal-sheet.active .cal-sheet-panel {
+        animation: fadeIn 160ms ease-out !important;
+    }
+    button:active, [role="button"]:active,
+    .list-row:active, .shop-card:active,
+    .gallery-item:active, .today-photo-img:active,
+    .tab-btn:active svg, .tab-btn.is-active svg {
+        transform: none !important;
+    }
+    .toast { transition: opacity 160ms ease-out; }
+}
+@media (prefers-reduced-transparency: reduce) {
+    .tab-bar, .header-btn {
+        background: #fff;
+        -webkit-backdrop-filter: none;
+        backdrop-filter: none;
+    }
+}
+@media (prefers-contrast: more) {
+    .tab-bar { background: #fff; border-top-color: #c9a7b4; }
+    .tab-btn { color: #6b4a56; }
+    .tab-btn.is-active { color: var(--color-accent); }
+}
