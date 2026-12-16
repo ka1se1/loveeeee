@@ -105,6 +105,18 @@
                     </div>
                     <button class="anniv-add" data-action="anniv:open">＋ 記念日を追加</button>
                 </section>
+
+                <button type="button" class="card home-preview" data-action="tab:show" data-arg="schedule">
+                    <span class="home-preview-label">次の予定</span>
+                    <span class="home-preview-main" id="homeNextEvent">読み込み中…</span>
+                    <span class="home-preview-sub" id="homeNextEventSub"></span>
+                </button>
+
+                <button type="button" class="card home-preview" data-action="tab:show" data-arg="messages">
+                    <span class="home-preview-label">最新のメッセージ</span>
+                    <span class="home-preview-main" id="homeLatestMessage">読み込み中…</span>
+                    <span class="home-preview-sub" id="homeLatestMessageSub"></span>
+                </button>
             </div>
 
             <!-- 写真 -->
@@ -177,7 +189,7 @@
             <div data-tab-panel="messages" id="panel-messages" role="tabpanel" aria-labelledby="tab-messages" hidden>
                 <section class="messages-shell" aria-label="メッセージ">
                     <div class="messages-head">
-                        <h2 class="sr-only">メッセージ</h2>
+                        <h2 class="messages-title" id="chatHeadTitle">ふたりのメッセージ</h2>
                         <span class="messages-badges">
                             <button id="diaryNewBadge" class="new-badge" hidden data-action="badge:dismiss">新着</button>
                             <button id="voiceNewBadge" class="new-badge" hidden data-action="badge:dismiss">新着</button>
@@ -231,6 +243,18 @@
                         </span>
                         <button type="button" id="pushBtn" class="push-switch" role="switch" aria-checked="false"
                             aria-label="通知" data-action="push:enable"><span class="push-switch-knob" aria-hidden="true"></span></button>
+                    </div>
+                </section>
+
+                <section class="card stats-card" aria-label="ふたりの記録">
+                    <div class="card-header-actions">
+                        <h2>ふたりの記録</h2>
+                    </div>
+                    <div class="stats-grid">
+                        <div class="stat"><span class="stat-num" id="statPhotos">-</span><span class="stat-label">写真</span></div>
+                        <div class="stat"><span class="stat-num" id="statMessages">-</span><span class="stat-label">メッセージ</span></div>
+                        <div class="stat"><span class="stat-num" id="statVoices">-</span><span class="stat-label">ボイス</span></div>
+                        <div class="stat"><span class="stat-num" id="statShops">-</span><span class="stat-label">お店</span></div>
                     </div>
                 </section>
 
@@ -549,6 +573,7 @@
     </div>
 
     <!-- ===================== 常に出ているもの ===================== -->
+    <div id="offlineBanner" class="offline-banner" role="status" hidden>オフラインです。表示は最後に読み込んだ内容です</div>
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
     <!-- ===================== 下部タブ ===================== -->

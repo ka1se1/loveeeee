@@ -8,7 +8,7 @@
   "scope": "/loveeeee/",
   "id": "/loveeeee/",
   "display": "standalone",
-  "orientation": "portrait",
+  "orientation": "any",
   "background_color": "#ffffff",
   "theme_color": "#ffffff",
   "icons": [
@@ -17,6 +17,12 @@
       "sizes": "1080x1080",
       "type": "image/png",
       "purpose": "any"
+    },
+    {
+      "src": "/loveeeee/icon.png",
+      "sizes": "1080x1080",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ]
 }
