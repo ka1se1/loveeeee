@@ -6442,3 +6442,505 @@ button.list-row { cursor: pointer; }
 .dance-toggle[hidden] { display: none !important; }
 .messages-head { padding-top: 6px; padding-bottom: 0; min-height: 28px; }
 .messages-badges { display: inline-flex; gap: 6px; }
+
+/* ============================================================
+   PC・タブレット最適化（2026-12-16）
+   スマホ（〜767px）は従来どおり。768px以上で幅を使い、
+   1024px以上では下部タブを左サイドバーに変えます。
+   ============================================================ */
+
+/* ---------- タブレット（768〜1023px） ---------- */
+@media (min-width: 768px) {
+    body {
+        padding-bottom: calc(var(--tab-bar-height) + 40px);
+    }
+
+    header {
+        padding-left: var(--space-6) !important;
+        padding-right: var(--space-6) !important;
+    }
+
+    .container {
+        max-width: 780px;
+        padding: var(--space-6) var(--space-6) 40px;
+    }
+
+    /* 下部タブは浮いたピル型に */
+    .tab-bar {
+        left: 50%;
+        right: auto;
+        bottom: 16px;
+        transform: translateX(-50%);
+        width: min(560px, calc(100% - 32px));
+        border: 1px solid var(--color-border);
+        border-radius: 999px;
+        box-shadow: var(--shadow-float);
+        padding-bottom: 0;
+        overflow: hidden;
+    }
+
+    .toast {
+        bottom: calc(var(--tab-bar-height) + 36px);
+    }
+
+    .cal-fab {
+        bottom: calc(var(--tab-bar-height) + 36px);
+        right: var(--space-6);
+    }
+
+    /* ホームは2カラム（今日の1枚を大きく） */
+    #panel-home {
+        display: grid;
+        grid-template-columns: 1.5fr 1fr;
+        grid-template-rows: auto auto 1fr;
+        gap: var(--space-5);
+        align-items: start;
+    }
+
+    #panel-home .card {
+        margin-bottom: 0;
+    }
+
+    #panel-home .today-card {
+        grid-row: span 3;
+    }
+
+    /* 写真の追加ボタンは右上へ */
+    #panel-photos .card-header-actions {
+        justify-content: flex-end;
+    }
+
+    /* 写真は4列 */
+    .gallery-grid,
+    .skeleton-grid {
+        grid-template-columns: repeat(4, 1fr);
+        gap: 8px;
+    }
+
+    .photo-search {
+        max-width: 480px;
+    }
+
+    /* 予定はフルブリードをやめてカードに */
+    body[data-tab="schedule"] .container {
+        max-width: 780px;
+        padding: var(--space-6) var(--space-6) 40px;
+    }
+
+    .dance-strip-card {
+        border: 1px solid var(--color-border);
+        border-radius: var(--radius-lg);
+        box-shadow: var(--shadow-card);
+        margin-bottom: var(--space-4);
+        padding: 0 var(--space-5);
+    }
+
+    .cal-card {
+        border: 1px solid var(--color-border);
+        border-radius: var(--radius-lg);
+        box-shadow: var(--shadow-card);
+        padding: var(--space-4) var(--space-5) var(--space-6);
+    }
+
+    .cal-daynum {
+        min-width: 26px;
+        height: 26px;
+        font-size: 13px;
+    }
+
+    .cal-month-2l .cal-chipev {
+        font-size: 10.5px;
+        line-height: 13px;
+        padding: 0 4px 0 5px;
+    }
+
+    /* メッセージは浮いたタブのぶん高さを引く */
+    .messages-shell {
+        height: calc(100dvh - 61px - var(--tab-bar-height) - 32px);
+    }
+
+    /* お店リストは2列 */
+    .shop-page {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 12px;
+        align-content: start;
+    }
+
+    .shop-title {
+        font-size: 14px;
+    }
+
+    .shop-note {
+        font-size: 12.5px;
+    }
+
+    /* モーダル・シートは中央ダイアログ風に */
+    .modal-content {
+        width: min(92vw, 540px);
+        max-width: 540px;
+        max-height: 88dvh;
+        overflow-y: auto;
+        box-sizing: border-box;
+    }
+
+    .cal-sheet-panel {
+        left: 50%;
+        right: auto;
+        bottom: 24px;
+        width: min(560px, calc(100% - 32px));
+        max-height: 86dvh;
+        border-radius: 24px;
+        padding: 18px 24px 28px;
+        transform: translateX(-50%);
+        animation: none;
+        box-sizing: border-box;
+    }
+
+    .cal-sheet-grip {
+        display: none;
+    }
+
+    .delete-sheet {
+        align-items: center;
+    }
+
+    .delete-box {
+        width: min(440px, calc(100% - 32px));
+        border-radius: 24px;
+        box-sizing: border-box;
+    }
+
+    .auth-card {
+        width: min(92vw, 400px);
+        max-width: 400px;
+        padding: 40px 36px 32px;
+    }
+
+    /* ゲームは中央寄せ */
+    #gameScreen {
+        padding: var(--space-6);
+        box-sizing: border-box;
+    }
+
+    #gameScreen .card {
+        max-width: 680px;
+        margin-left: auto;
+        margin-right: auto;
+    }
+
+    .game-canvas {
+        height: 420px;
+    }
+
+    .photo-viewer img {
+        max-width: 88vw;
+        max-height: 88vh;
+    }
+}
+
+/* ---------- PC（1024px以上） ---------- */
+@media (min-width: 1024px) {
+    :root {
+        --sidebar-width: 232px;
+    }
+
+    body {
+        padding-bottom: 0;
+    }
+
+    /* 下部タブ → 左サイドバー */
+    .tab-bar {
+        left: 0;
+        right: auto;
+        top: 0;
+        bottom: 0;
+        transform: none;
+        width: var(--sidebar-width);
+        flex-direction: column;
+        align-items: stretch;
+        justify-content: flex-start;
+        gap: 4px;
+        padding: 28px 0 24px;
+        border: none;
+        border-right: 1px solid var(--color-border);
+        border-radius: 0;
+        box-shadow: none;
+        overflow-y: auto;
+    }
+
+    .tab-bar::before {
+        content: "Our Memories";
+        display: block;
+        padding: 0 24px 22px;
+        font-size: 19px;
+        font-weight: 700;
+        letter-spacing: .01em;
+        color: var(--color-text);
+    }
+
+    .tab-bar::after {
+        content: "ふたりの思い出を、ひとつに。";
+        display: block;
+        margin-top: auto;
+        padding: 20px 24px 0;
+        font-size: 12px;
+        line-height: 1.7;
+        color: var(--color-text-tertiary);
+    }
+
+    .tab-btn {
+        flex: 0 0 auto;
+        flex-direction: row;
+        justify-content: flex-start;
+        gap: 12px;
+        height: 52px;
+        margin: 0 12px;
+        padding: 0 16px;
+        border-radius: 12px;
+        font-size: 15px;
+        text-align: left;
+        transition: background .15s ease, color .15s ease;
+    }
+
+    .tab-btn svg {
+        width: 22px;
+        height: 22px;
+        flex: 0 0 auto;
+    }
+
+    .tab-btn:hover {
+        background: var(--color-surface-muted);
+        color: var(--color-text);
+    }
+
+    .tab-btn.is-active {
+        background: var(--color-accent-soft);
+        color: var(--color-accent);
+    }
+
+    .tab-btn:active {
+        opacity: 1;
+    }
+
+    .tab-dot {
+        top: 50%;
+        left: auto;
+        right: 16px;
+        transform: translateY(-50%);
+    }
+
+    /* サイドバーのぶん本文を右へ */
+    header,
+    main {
+        margin-left: var(--sidebar-width);
+    }
+
+    /* ゲーム中はサイドバーが消えるので、寄せも戻す */
+    body.in-game header,
+    body.in-game main {
+        margin-left: 0;
+    }
+
+    header {
+        padding-left: 32px !important;
+        padding-right: 32px !important;
+    }
+
+    .header-title {
+        font-size: 21px;
+    }
+
+    .container {
+        max-width: 1180px;
+        padding: 28px 32px 56px;
+    }
+
+    .card {
+        padding: var(--space-6);
+    }
+
+    .toast {
+        left: calc(50% + var(--sidebar-width) / 2);
+        bottom: 32px;
+    }
+
+    .cal-fab {
+        bottom: 32px;
+        right: 36px;
+    }
+
+    /* ホーム */
+    #panel-home {
+        grid-template-columns: 1.65fr 1fr;
+        gap: 20px;
+    }
+
+    .today-photo-img {
+        aspect-ratio: 16 / 10;
+    }
+
+    .countdown-number {
+        font-size: 28px;
+    }
+
+    /* 写真は6列、検索は左寄せ */
+    .gallery-grid,
+    .skeleton-grid {
+        grid-template-columns: repeat(6, 1fr);
+        gap: 10px;
+    }
+
+    .gallery-grid img {
+        border-radius: var(--radius-md);
+        transition: filter .15s ease, transform .15s ease;
+    }
+
+    .gallery-grid img:hover {
+        filter: brightness(.96);
+        transform: translateY(-2px);
+    }
+
+    .gallery-day {
+        margin-bottom: 28px;
+    }
+
+    /* 予定 */
+    body[data-tab="schedule"] .container {
+        max-width: 1180px;
+        padding: 28px 32px 56px;
+    }
+
+    .cal-card {
+        padding: 20px 28px 32px;
+    }
+
+    .cal-title {
+        font-size: 23px;
+    }
+
+    .cal-week {
+        min-height: 92px;
+    }
+
+    .cal-daycell {
+        padding: 9px 0 5px;
+    }
+
+    .cal-tap:hover {
+        background: var(--color-surface-muted);
+    }
+
+    .cal-tap.sel:hover {
+        background: var(--color-accent-soft);
+    }
+
+    .cal-month-2l .cal-chipev {
+        font-size: 11.5px;
+        padding: 0 6px 0 7px;
+    }
+
+    .cal-daypanel {
+        margin-top: 20px;
+        padding-top: 18px;
+    }
+
+    /* メッセージは中央に幅を絞って、画面高にフィット */
+    body[data-tab="messages"] .container {
+        max-width: none;
+        padding: 0;
+    }
+
+    .messages-shell {
+        max-width: 900px;
+        margin: 0 auto;
+        height: calc(100dvh - 61px);
+        border-left: 1px solid var(--color-border);
+        border-right: 1px solid var(--color-border);
+    }
+
+    body.keyboard-up .messages-shell {
+        height: calc(var(--vvh, 100dvh) - 61px);
+    }
+
+    .messages-head {
+        padding: 14px 24px 8px;
+    }
+
+    .chat-embedded .chat-scroll {
+        padding: 10px 24px 20px;
+    }
+
+    .chat-bubble {
+        max-width: min(68%, 560px);
+        font-size: 14.5px;
+    }
+
+    .chat-embedded .chat-input {
+        padding: 12px 16px 16px;
+        gap: 10px;
+    }
+
+    /* その他は2カラム */
+    #panel-more {
+        display: grid;
+        grid-template-columns: 1fr 1.5fr;
+        gap: 20px;
+        align-items: start;
+    }
+
+    #panel-more .card {
+        margin-bottom: 0;
+    }
+
+    button.list-row:hover {
+        background: var(--color-surface-muted);
+    }
+
+    .shop-card:hover {
+        transform: translateY(-2px);
+    }
+
+    /* ログイン・モーダル */
+    .auth-card {
+        width: min(92vw, 420px);
+        max-width: 420px;
+    }
+
+    .modal-content {
+        width: min(92vw, 560px);
+        max-width: 560px;
+    }
+
+    /* PCらしい操作感 */
+    button {
+        cursor: pointer;
+    }
+
+    .btn-round {
+        transition: background .15s ease, transform .15s ease;
+    }
+
+    .btn-round:hover {
+        background: var(--color-sakura-soft);
+    }
+
+    .chat-scroll::-webkit-scrollbar,
+    .cal-sheet-panel::-webkit-scrollbar {
+        width: 8px;
+    }
+
+    .chat-scroll::-webkit-scrollbar-thumb,
+    .cal-sheet-panel::-webkit-scrollbar-thumb {
+        background: #e3d5dc;
+        border-radius: 999px;
+    }
+}
+
+/* ---------- 大きい画面（1440px以上） ---------- */
+@media (min-width: 1440px) {
+    .container,
+    body[data-tab="schedule"] .container {
+        max-width: 1240px;
+    }
+}
