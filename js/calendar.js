@@ -12,6 +12,7 @@ import { uploadOnePhoto, photoUrl, renderGallery, setPhotoUsageCheck } from './p
 import { showToast, showError, confirmDialog, isEnter } from './util.js';
 import { registerActions } from './actions.js';
 import { danceMainTime } from './dance.js';
+import { suggestTitles, titleKey } from './title-suggest.js';
 import {
   WEEK_START as CAL_WEEK_START,
   DOW_ORDER as CAL_DOW_ORDER,
@@ -214,6 +215,46 @@ function calTint(hex, ratio) {
     const mix = v => Math.round(v * ratio + 255 * (1 - ratio));
     const r = mix((n >> 16) & 255), g = mix((n >> 8) & 255), b = mix(n & 255);
     return '#' + [r, g, b].map(v => v.toString(16).padStart(2, '0')).join('');
+}
+
+/** ラベル・メンバーの色の上に載せる文字色。
+ *  自由な色では白に近い色も選べるので、そのときだけ濃い文字にします */
+function calInkOn(hex) {
+    const n = parseInt(String(hex).slice(1), 16);
+    const light = (((n >> 16) & 255) * 299 + ((n >> 8) & 255) * 587 + (n & 255) * 114) / 1000;
+    return light > 210 ? '#4a3b40' : '#fff';
+}
+
+/* ---------- 自由な色（ラベル編集・メンバー編集で共通） ---------- */
+function calInPalette(c) {
+    return CAL_PALETTE.some(p => p.toLowerCase() === c.toLowerCase());
+}
+/** パレットの下に置く「自由な色」。透明な input を全面に重ねて、
+ *  行のどこをタップしても端末のカラーピッカーが開くようにします */
+function calFreeColorHtml(act, i, color) {
+    return '<label class="cal-color-free' + (calInPalette(color) ? '' : ' on') + '">' +
+        '<span class="now" style="background:' + color + '"></span>' +
+        '<span class="tx">自由な色</span>' +
+        '<span class="code">' + color.toUpperCase() + '</span>' +
+        '<input type="color" value="' + color.toLowerCase() + '" aria-label="自由な色を選ぶ" ' +
+        'data-act-input="' + act + '" data-arg="' + i + '"></label>';
+}
+/** 選んでいる途中も input が続けて届く。描き直すと開いているピッカーが
+ *  閉じてしまうので、その行の見た目だけを書きかえます */
+function calPickFreeColor(draft, i, input) {
+    const c = input.value;
+    if (!draft[i] || !/^#[0-9a-fA-F]{6}$/.test(c)) return;
+    draft[i].color = c;
+    const row = input.closest('.cal-lbl-row');
+    const btn = row.querySelector('.cal-lbl-color');
+    btn.style.background = c;
+    btn.style.color = calInkOn(c);
+    row.querySelectorAll('.cal-lbl-palette .sw').forEach(sw =>
+        sw.classList.toggle('on', sw.dataset.arg2.toLowerCase() === c.toLowerCase()));
+    const free = input.closest('.cal-color-free');
+    free.classList.toggle('on', !calInPalette(c));
+    free.querySelector('.now').style.background = c;
+    free.querySelector('.code').textContent = c.toUpperCase();
 }
 
 /* ---------- 日本の祝日 ---------- */
@@ -841,6 +882,7 @@ function calHandleAct(t) {
     else if (act === 'add') openEventModal(arg);
     else if (act === 'ev') openEventDetail(arg, arg2);
     else if (act === 'picklabel') calPickLabel(arg);
+    else if (act === 'picktitle') calPickTitle(Number(arg));
     else if (act === 'formmember') calToggleFormMember(arg);
     else if (act === 'formdow') calToggleFormDow(Number(arg));
     else if (act === 'backtoday') calBackToDay();
@@ -963,6 +1005,55 @@ function calFillLabelSwatches() {
 }
 function calPickLabel(k) { calFormLabel = k; calFillLabelSwatches(); }
 
+/* 予定名の候補（新しく追加するときだけ出す） */
+let calSuggestList = [];
+let calSuggestHtml = '';
+let calSuggestPlace = '';   // 候補から自動で入れた場所
+function calFillTitleSuggest() {
+    const box = document.getElementById('eventTitleSuggest');
+    if (!box) return;
+    const typed = document.getElementById('eventTitleInput').value;
+    calSuggestList = editingEventId ? [] : suggestTitles(events, typed);
+    const h = calSuggestList.map((s, i) =>
+        '<button type="button" class="cal-suggest-chip" data-act="picktitle" data-arg="' + i + '">' +
+        '<span class="dot" style="background:' + calLabel(s.last.label).color + '"></span>' +
+        '<span class="tx">' + esc(s.title) + '</span></button>').join('');
+    // 中身が同じなら作り直さない（日本語入力の確定がタップと重なっても、押したチップが消えないように）
+    if (h !== calSuggestHtml) {
+        calSuggestHtml = h;
+        box.innerHTML = h;
+        box.scrollLeft = 0;
+    }
+    box.hidden = !calSuggestList.length;
+    calMarkTitleSuggest();
+}
+/** いま入っている予定名のチップに印を付ける */
+function calMarkTitleSuggest() {
+    const key = titleKey(document.getElementById('eventTitleInput').value);
+    document.querySelectorAll('#eventTitleSuggest .cal-suggest-chip').forEach((el, i) => {
+        const on = !!calSuggestList[i] && titleKey(calSuggestList[i].title) === key;
+        el.classList.toggle('on', on);
+        el.setAttribute('aria-pressed', String(on));
+    });
+}
+function calPickTitle(i) {
+    const s = calSuggestList[i];
+    if (!s) return;
+    const input = document.getElementById('eventTitleInput');
+    input.blur();   // 変換中の文字を確定させ、キーボードも閉じる
+    input.value = s.title;
+    // 消されたラベルなら、いまの選択のままにする
+    if (calLabels.some(l => l.key === s.last.label)) calPickLabel(s.last.label);
+    // 場所は空のときだけ。前の候補が入れたままの場所は、選び直しなら入れかえる
+    const place = document.getElementById('eventLocationInput');
+    if (!place.value.trim() || place.value === calSuggestPlace) {
+        calSuggestPlace = String(s.last.location || '');
+        place.value = calSuggestPlace;
+    }
+    // 候補の並びはそのまま残す（押しまちがえても、すぐ隣を選び直せるように）
+    calMarkTitleSuggest();
+}
+
 /* 誰の予定か（複数選べる） */
 let calFormMembers = [];
 function calFillMemberPicker() {
@@ -972,7 +1063,7 @@ function calFillMemberPicker() {
     box.innerHTML = calMembers.map(m => {
         const on = calFormMembers.indexOf(m.id) !== -1;
         return '<div class="cal-mpick' + (on ? ' on' : '') + '" style="' +
-            (on ? 'background:' + m.color + ';border-color:' + m.color : 'border-color:' + m.color + '55') +
+            (on ? 'background:' + m.color + ';border-color:' + m.color + ';color:' + calInkOn(m.color) : 'border-color:' + m.color + '55') +
             '" data-act="formmember" data-arg="' + esc(m.id) + '">' +
             '<span class="cal-av" style="background:' + m.color + '">' + esc(m.emoji) + '</span>' +
             esc(m.name) + '</div>';
@@ -1060,6 +1151,8 @@ function openEventModal(dateStr) {
     calFormLabel = calLabels[0].key;
     calFormMembers = [calMyMemberId()];   // 自分を初期選択
     calFormDows = [calParse(d).getDay()];
+    calSuggestPlace = '';
+    calFillTitleSuggest();
     calFillLabelSwatches();
     calFillMemberPicker();
     calFillRepeatOptions();
@@ -1089,6 +1182,7 @@ function editEvent(idOrIdx) {
     calFormMembers = (ev.members || []).slice();
     calFormDows = (ev.repeatDows && ev.repeatDows.length)
         ? ev.repeatDows.slice() : [calParse(ev.date).getDay()];
+    calFillTitleSuggest();   // 編集のときは隠れる
     calFillLabelSwatches();
     calFillMemberPicker();
     calFillRepeatOptions();
@@ -1250,7 +1344,7 @@ function calWhoRow(ev) {
     return '<div class="cal-row"><span class="ic">👥</span><div class="cal-who">' +
         (ev.members || []).map(id => {
             const m = calMember(id);
-            return m ? '<span class="cal-who-tag" style="background:' + m.color + '22;color:' + m.color + '">' +
+            return m ? '<span class="cal-who-tag" style="background:' + m.color + '22;color:' + (calInkOn(m.color) === '#fff' ? m.color : calInkOn(m.color)) + '">' +
                 '<span class="cal-av" style="background:' + m.color + '">' + esc(m.emoji) + '</span>' +
                 esc(m.name) + '</span>' : '';
         }).join('') + '</div></div>';
@@ -1580,6 +1674,7 @@ function calRenderMemberEditor() {
             ? '<div class="cal-lbl-palette">' + CAL_PALETTE.map(c =>
                 '<div class="sw' + (c.toLowerCase() === m.color.toLowerCase() ? ' on' : '') +
                 '" style="background:' + c + '" data-act="mcolor" data-arg="' + i + '" data-arg2="' + c + '"></div>').join('') +
+                calFreeColorHtml('mcolorfree', i, m.color) +
             '</div><div class="cal-emoji-palette">' + CAL_MEMBER_EMOJI.map(e =>
                 '<div class="em' + (e === m.emoji ? ' on' : '') + '" data-act="memoji" data-arg="' + i + '" data-arg2="' + e + '">' +
                 e + '</div>').join('') + '</div>'
@@ -1653,7 +1748,7 @@ function calRenderLabelEditor() {
     box.innerHTML = calLabelDraft.map((l, i) => {
         const n = used[l.key] || 0;
         return '<div class="cal-lbl-row">' +
-            '<button class="cal-lbl-color" style="background:' + l.color + '" data-act="lpalette" data-arg="' + i + '">' +
+            '<button class="cal-lbl-color" style="background:' + l.color + ';color:' + calInkOn(l.color) + '" data-act="lpalette" data-arg="' + i + '">' +
             (calLabelPaletteOpen === i ? '×' : '') + '</button>' +
             '<input class="cal-lbl-name" type="text" maxlength="12" value="' + esc(l.name) +
             '" placeholder="ラベル名" data-act-input="lname" data-arg="' + i + '">' +
@@ -1664,6 +1759,7 @@ function calRenderLabelEditor() {
                 ? '<div class="cal-lbl-palette">' + CAL_PALETTE.map(c =>
                     '<div class="sw' + (c.toLowerCase() === l.color.toLowerCase() ? ' on' : '') +
                     '" style="background:' + c + '" data-act="lcolor" data-arg="' + i + '" data-arg2="' + c + '"></div>').join('') +
+                    calFreeColorHtml('lcolorfree', i, l.color) +
                 '</div>'
                 : '') +
             '</div>';
@@ -1724,6 +1820,7 @@ async function saveLabels() {
         await calPersist();
         closeLabelModal();
         calFillLabelSwatches();
+        calFillTitleSuggest();   // 候補に出している色の点も合わせる
         renderCalendar();
     } finally {
         btn.innerText = '保存';
@@ -2048,6 +2145,9 @@ export async function initCalendar() {
     if (t.dataset.actInput === 'search') calOnSearch(t.value);
     else if (t.dataset.actInput === 'lname' && calLabelDraft[i]) calLabelDraft[i].name = t.value;
     else if (t.dataset.actInput === 'mname' && calMemberDraft[i]) calMemberDraft[i].name = t.value;
+    else if (t.dataset.actInput === 'lcolorfree') calPickFreeColor(calLabelDraft, i, t);
+    else if (t.dataset.actInput === 'mcolorfree') calPickFreeColor(calMemberDraft, i, t);
+    else if (t.dataset.actInput === 'evtitle') calFillTitleSuggest();
   });
   document.addEventListener('change', e => {
     const t = e.target.closest('[data-act-change]');

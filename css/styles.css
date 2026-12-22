@@ -7116,3 +7116,127 @@ button:active, [role="button"]:active {
         display: none;
     }
 }
+
+/* ---------- ラベル・メンバーの「自由な色」 ---------- */
+.cal-color-free {
+    grid-column: 1 / -1;
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 48px;
+    padding: 6px 12px;
+    box-sizing: border-box;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: 12px;
+    cursor: pointer;
+}
+
+.cal-color-free.on {
+    border-color: var(--color-accent);
+    background: var(--color-accent-soft);
+}
+
+.cal-color-free:focus-within {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+}
+
+.cal-color-free .now {
+    flex: 0 0 30px;
+    height: 30px;
+    border-radius: 50%;
+    border: 2px solid #fff;
+    box-sizing: border-box;
+    box-shadow: 0 0 0 1px rgba(29, 26, 28, .16);
+}
+
+.cal-color-free .tx {
+    flex: 1;
+    min-width: 0;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--color-text);
+}
+
+.cal-color-free .code {
+    font-size: 12px;
+    color: var(--color-text-secondary);
+    font-variant-numeric: tabular-nums;
+}
+
+.cal-color-free input[type="color"] {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    border: none;
+    opacity: 0;
+    cursor: pointer;
+}
+
+/* 白に近い色を選んでも、丸の形が分かるように */
+.cal-form-labels .sw:not(.sw-edit),
+.cal-chip .dot {
+    box-shadow: 0 0 0 1px rgba(29, 26, 28, .1);
+}
+
+/* ---------- 予定名の候補 ---------- */
+.cal-suggest {
+    display: flex;
+    gap: 8px;
+    margin-top: 8px;
+    padding: 2px;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+}
+
+.cal-suggest[hidden] {
+    display: none;
+}
+
+.cal-suggest::-webkit-scrollbar {
+    display: none;
+}
+
+.cal-suggest-chip {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    max-width: 200px;
+    min-height: 40px;
+    padding: 0 14px;
+    border: 1px solid var(--color-border);
+    border-radius: 999px;
+    background: var(--color-surface);
+    color: var(--color-text);
+    font-family: inherit;
+    font-size: 14px;
+    cursor: pointer;
+}
+
+.cal-suggest-chip.on {
+    border-color: var(--color-accent);
+    background: var(--color-accent-soft);
+    color: var(--color-accent);
+}
+
+.cal-suggest-chip .dot {
+    flex: 0 0 9px;
+    height: 9px;
+    border-radius: 50%;
+    box-shadow: 0 0 0 1px rgba(29, 26, 28, .1);
+}
+
+.cal-suggest-chip .tx {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
