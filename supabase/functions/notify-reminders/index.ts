@@ -140,17 +140,23 @@ Deno.serve(async (req) => {
 
   if (!due.length) return json({ held: all.length, sent: 0, note: 'いま知らせるものはありません' });
 
-  const { data: subs } = await admin.from('push_subscriptions').select('*');
+  // 宛先が読めないまま進むと、送っていないのに「送信済み」だけが残ります。
+  // 記録を入れる前にやめれば、次の定期実行でもう一度試せます
+  const { data: subs, error: subsError } = await admin.from('push_subscriptions').select('*');
+  if (subsError) return json({ error: subsError.message }, 500);
   const todayYmd = todayInTokyo();
-  let sent = 0, skipped = 0;
+  let sent = 0, skipped = 0, released = 0;
   const dead: string[] = [];
 
   for (const r of due) {
     // 同じ通知を二度送らない。入らなかった＝すでに送ってある。
-    const { data: claimed } = await admin
+    // 時刻も目印に含めるので、通知のタイミングを変えたら改めて送ります。
+    const key = `rem:${r.id}:${new Date(r.at).toISOString()}`;
+    const { data: claimed, error: claimError } = await admin
       .from('notify_log')
-      .upsert({ key: 'rem:' + r.id }, { onConflict: 'key', ignoreDuplicates: true })
+      .upsert({ key }, { onConflict: 'key', ignoreDuplicates: true })
       .select();
+    if (claimError) console.error('送信記録を入れられませんでした', key, claimError);
     if (!claimed || !claimed.length) { skipped++; continue; }
 
     const when = [dayText(r.date, todayYmd), r.when].filter(Boolean).join(' ');
@@ -160,17 +166,26 @@ Deno.serve(async (req) => {
       title: '⏰ ' + (r.title || '予定'), body, url: '/loveeeee/', tag: 'reminder-' + r.id
     });
 
+    let delivered = 0;
     await Promise.all((subs ?? []).map(async (s) => {
       try {
         await webpush.sendNotification(
           { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload);
         sent++;
+        delivered++;
       } catch (e) {
         const code = (e as { statusCode?: number }).statusCode;
         if (code === 404 || code === 410) dead.push(s.endpoint);
         else console.error('送信に失敗', code, e);
       }
     }));
+
+    // ひとつも届かなかったら記録を消して、次の定期実行でもう一度試す
+    if (!delivered) {
+      const { error: releaseError } = await admin.from('notify_log').delete().eq('key', key);
+      if (releaseError) console.error('送信記録を消せませんでした', key, releaseError);
+      else released++;
+    }
   }
 
   if (dead.length) await admin.from('push_subscriptions').delete().in('endpoint', dead);
@@ -179,5 +194,5 @@ Deno.serve(async (req) => {
   const old = new Date(now - 30 * 86400000).toISOString();
   await admin.from('notify_log').delete().lt('created_at', old);
 
-  return json({ held: all.length, due: due.length, sent, skipped, removed: dead.length });
+  return json({ held: all.length, due: due.length, sent, skipped, released, removed: dead.length });
 });

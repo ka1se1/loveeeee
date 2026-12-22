@@ -445,8 +445,9 @@ function step(by) {
 /* ギャラリー以外（予定の思い出写真）が、同じファイルを使っているか。
    予定から写真を足すと、同じファイルがギャラリーにも入ります。
    以前はギャラリーで消すとファイルごと消え、予定の写真が見えなく
-   なっていました。予定のことはカレンダーが知っているので、教えてもらいます */
-let usedElsewhere = () => false;
+   なっていました。予定のことはカレンダーが知っているので、教えてもらいます。
+   教えてもらうまでは分からないので、使っているものとしてファイルを残します */
+let usedElsewhere = () => true;
 export function setPhotoUsageCheck(fn) { usedElsewhere = fn; }
 
 async function deleteCurrent() {

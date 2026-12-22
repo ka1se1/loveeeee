@@ -27,7 +27,12 @@ import {
   nthIndex as calNthIndex,
   nthWeekday as calNthWeekday,
   expandOccurrences,
-  sortOccurrences as calOccSort
+  sortOccurrences as calOccSort,
+  REMINDER_KEEP_MS,
+  keepReminder,
+  stableJson,
+  mergeEvent,
+  reconcileEvents
 } from './calendar-core.js';
 
 /* 予定の写真は新旧どちらの形でも開けるようにしておく */
@@ -52,6 +57,24 @@ async function calRemovePhotoFiles(p) {
   const names = [p.full_path, p.thumb_path].filter(x => x && !/^https?:\/\//.test(x));
   const { error } = await db.storage.from(PHOTO_BUCKET).remove([...new Set(names)]);
   if (error) console.warn('写真ファイルの削除に失敗', error);
+}
+
+/** その写真を使っている予定があるか。
+ *  手元で外しただけで、まだDBに送れていない予定も「使っている」に数える */
+function calPhotoInUse(key) {
+  const has = ev => (ev.photos || []).some(q => calPhotoFull(q) === key);
+  return events.some(has) || [...calSnapshot.values()].some(json => has(JSON.parse(json)));
+}
+
+/** ギャラリーにも予定にも残っていない写真のファイルを片づける。
+ *  DBの更新が成功してから呼ぶこと */
+async function calCleanPhotoFiles(photos) {
+  if (!calEventsReady) return;   // 予定が読めていないと、使っているか分からない
+  for (const p of photos) {
+    const key = calPhotoFull(p);
+    if (state.photos.some(q => calPhotoFull(q) === key) || calPhotoInUse(key)) continue;
+    await calRemovePhotoFiles(p);
+  }
 }
 
 /* 予定の一覧。ここが唯一の持ち主で、DBとは1件ずつやりとりする */
@@ -1224,7 +1247,15 @@ async function saveEvent() {
     try {
         if (editingEventId) {
             const ev = events.find(x => x.id === editingEventId);
-            if (ev) Object.assign(ev, {
+            if (!ev) {
+                // 開いているあいだに相手が消していた。入力は残し、新しい予定として保存できるようにする
+                editingEventId = null;
+                document.getElementById('eventModalTitle').textContent = '予定を追加';
+                document.getElementById('eventDeleteBtn').style.display = 'none';
+                showToast('この予定は削除されていました。残したいときは、もう一度「保存」を押すと新しい予定として保存します', 7000);
+                return;
+            }
+            Object.assign(ev, {
                 date, endDate, title, note, location, allDay,
                 start: allDay ? '' : start, end: allDay ? '' : end,
                 repeat, reminder, label: calFormLabel,
@@ -1232,20 +1263,29 @@ async function saveEvent() {
                 updatedBy: calMe(), updatedAt: new Date().toISOString()
             });
         } else {
-            events.push(calNormalize({
+            const ev = calNormalize({
                 date, endDate, title, note, location, allDay,
                 start: allDay ? '' : start, end: allDay ? '' : end,
                 repeat, reminder, label: calFormLabel,
                 repeatDows, monthlyMode, repeatUntil, members,
                 author: calMe(), createdAt: new Date().toISOString(),
                 photos: [], comments: [], exdates: []
-            }));
+            });
+            events.push(ev);
+            // 失敗してもう一度「保存」を押したとき、二重に増やさない
+            editingEventId = ev.id;
         }
+        const id = editingEventId;
         selectedDate = date;
         calCursor = calParse(date);
-        await calPersist();
-        closeEventModal();
+        const ok = await calPersist(id);
         renderCalendar();
+        if (!ok) {
+            showToast('まだ保存できていません。もう一度「保存」を押してね（閉じても、つながったときに送り直します）', 6000);
+            return;
+        }
+        // 待っている間に別の予定を開いていたら、そちらは閉じない
+        if (editingEventId === id) closeEventModal();
         if (reminder) calAskNotifyPermission();
     } finally {
         saveBtn.innerText = '保存';
@@ -1276,16 +1316,16 @@ async function deleteEvent(idOrIdx, dateStr) {
     const ev = events.find(x => x.id === id);
     if (!ev) return gone();
     events.splice(events.indexOf(ev), 1);
-    // ギャラリーにも他の予定にも無い写真は、ファイルごと片づける
-    for (const ph of (ev.photos || [])) {
-        const stillUsed = state.photos.some(q => calPhotoFull(q) === calPhotoFull(ph)) ||
-            events.some(e2 => (e2.photos || []).some(q => calPhotoFull(q) === calPhotoFull(ph)));
-        if (!stillUsed) await calRemovePhotoFiles(ph);
-    }
-    await calPersist();
+    const ok = await calPersist(id);
     closeCalSheet();
     closeEventModal();
     renderCalendar();
+    if (!ok) {
+        showToast('削除をまだ送れていません。つながったときに送り直します', 5000);
+        return;
+    }
+    // ギャラリーにも他の予定にも無い写真は、ファイルごと片づける
+    await calCleanPhotoFiles(ev.photos || []);
 }
 function deleteEventFromForm() {
     if (editingEventId) deleteEvent(editingEventId, null);
@@ -1574,11 +1614,12 @@ async function calAddEventPhotos(input) {
             try { await addPhotos(galleryRows); }
             catch (e) { showError('ギャラリーへの追加に失敗しました', e); }
         }
-        await calPersist();
+        const ok = await calPersist(ev.id);
         calRenderSheet();
         renderCalendar();
         if (toGallery) renderGallery();
-        showToast(okCount + '枚を予定に追加しました📷');
+        if (ok) showToast(okCount + '枚を予定に追加しました📷');
+        else showToast('写真をまだ予定に保存できていません。つながったときに送り直します', 5000);
     } else {
         calRenderSheet();
         showToast('追加できませんでした🥲');
@@ -1615,15 +1656,17 @@ async function calDeleteEventPhoto() {
     const at = ev ? ev.photos.findIndex(q => calPhotoFull(q) === key) : -1;
     if (at === -1) { calCloseEventPhoto(); calRenderSheet(); return; }
     ev.photos.splice(at, 1);
-    // ギャラリーにも、ほかの予定にも残っていなければ、ファイルも消す
-    const stillUsed = state.photos.some(q => calPhotoFull(q) === key) ||
-        events.some(e2 => (e2.photos || []).some(q => calPhotoFull(q) === key));
-    if (!stillUsed) await calRemovePhotoFiles(p);
     calCloseEventPhoto();
-    await calPersist();
+    const ok = await calPersist(id);
     calRenderSheet();
     renderCalendar();
+    if (!ok) {
+        showToast('写真を外したことをまだ保存できていません。つながったときに送り直します', 5000);
+        return;
+    }
     showToast('写真を外しました🗑️');
+    // ギャラリーにも、ほかの予定にも残っていなければ、ファイルも消す
+    await calCleanPhotoFiles([p]);
 }
 
 /* ---------- メンバーの編集 ---------- */
@@ -1838,16 +1881,41 @@ function calAgo(iso) {
     if (m < 10080) return Math.floor(m / 1440) + '日前';
     return (d.getMonth() + 1) + '/' + d.getDate();
 }
+let calCmtSending = false;
 async function calAddComment() {
+    if (calCmtSending) return;   // 送り終わるまで欄に文字が残るので、二重に送らない
     const input = document.getElementById('calCmtInput');
     const text = input.value.trim();
     if (!text) return;
     const ev = events.find(x => x.id === calSheetEvId);
     if (!ev) return;
-    ev.comments.push({ author: calMe(), text: text, at: new Date().toISOString() });
-    input.value = '';
-    calRenderSheet();
-    await calPersist();
+    const id = ev.id;
+    const at = new Date().toISOString();
+    ev.comments.push({ author: calMe(), text: text, at: at });
+    const btn = input.nextElementSibling;
+    if (btn) { btn.disabled = true; btn.textContent = '送信中…'; }
+    calCmtSending = true;
+    let ok;
+    try { ok = await calPersist(id); }
+    finally { calCmtSending = false; }
+
+    // 同じ予定を開いたままなら、入力欄を整える。もう閉じていて文字を
+    // 戻す場所が無いときは、コメントを手元に残して次の保存で送る
+    const box = document.getElementById('calCmtInput');
+    if (box && calSheetEvId === id) {
+        let rest = box.value;
+        if (ok) {
+            if (rest.trim() === text) rest = '';
+        } else {
+            const cur = events.find(x => x.id === id);
+            const i = cur ? cur.comments.findIndex(c => c.at === at && c.text === text) : -1;
+            if (i !== -1) cur.comments.splice(i, 1);
+            if (!rest.includes(text)) rest = (text + ' ' + rest).trim();
+        }
+        calRenderSheet();
+        const next = document.getElementById('calCmtInput');
+        if (next) next.value = rest;
+    }
     renderCalendar();
 }
 
@@ -1921,7 +1989,9 @@ function calBuildUpcoming() {
 function calBuildReminders() {
     const out = [];
     const now = Date.now();
-    const occs = calOccurrences(calToday(), calYmd(calAdd(new Date(), CAL_REMINDER_DAYS)), true);
+    // 日付が変わった直後でも、前の日の終わりに発火したぶんを落とさない
+    const occs = calOccurrences(calYmd(new Date(now - REMINDER_KEEP_MS)),
+        calYmd(calAdd(new Date(), CAL_REMINDER_DAYS)), true);
 
     occs.forEach(o => {
         const ev = o.ev;
@@ -1933,7 +2003,7 @@ function calBuildReminders() {
             : new Date(d.getFullYear(), d.getMonth(), d.getDate(),
                 Math.floor(calMin(ev.start) / 60), calMin(ev.start) % 60);
         const fire = at.getTime() - ev.reminder * 60000;
-        if (fire <= now) return;
+        if (!keepReminder(fire, now, ev)) return;
 
         out.push({
             id: ev.id + ':' + o.sYmd,
@@ -2004,52 +2074,90 @@ const calSnapshot = new Map();
 
 function calRemember() {
   calSnapshot.clear();
-  events.forEach(ev => calSnapshot.set(ev.id, JSON.stringify(ev)));
+  events.forEach(ev => calSnapshot.set(ev.id, stableJson(ev)));
 }
 
-async function calPersist() {
+// 手元かサーバーの内容が変わるたびに増やす。取り直しの最中に
+// 変わったことに気づくための番号
+let calTouch = 0;
+
+/** 保存できたら true。id を渡すと、その予定が保存できたかどうかを返す。
+ *  失敗したぶんは calSnapshot と差が残るので、次の保存か取り直しで送り直される */
+async function calPersist(id) {
   const jobs = [];
+  const failed = new Map();
   const alive = new Set();
 
   for (const ev of events) {
     alive.add(ev.id);
-    const now = JSON.stringify(ev);
-    if (calSnapshot.get(ev.id) !== now) {
-      jobs.push(upsertEvent(ev).then(() => calSnapshot.set(ev.id, now)));
+    const now = stableJson(ev);
+    const before = calSnapshot.get(ev.id);
+    if (before !== now) {
+      jobs.push(upsertEvent(ev).then(() => {
+        calTouch++;
+        // 待っている間にもっと新しい内容が届いていたら、古いほうで覚え直さない
+        if (calSnapshot.get(ev.id) === before) calSnapshot.set(ev.id, now);
+      }).catch(e => failed.set(ev.id, e)));
     }
   }
-  for (const id of [...calSnapshot.keys()]) {
-    if (!alive.has(id)) {
-      jobs.push(deleteEventRow(id).then(() => calSnapshot.delete(id)));
+  for (const gone of [...calSnapshot.keys()]) {
+    if (!alive.has(gone)) {
+      jobs.push(deleteEventRow(gone).then(() => {
+        calTouch++;
+        calSnapshot.delete(gone);
+      }).catch(e => failed.set(gone, e)));
     }
   }
 
-  const results = await Promise.allSettled(jobs);
-  const failed = results.filter(r => r.status === 'rejected');
-  if (failed.length) showError('予定を保存できませんでした。通信を確かめてね', failed[0].reason);
+  await Promise.all(jobs);
+  if (failed.size) showError('予定を保存できませんでした。通信を確かめてね', [...failed.values()][0]);
+  return id === undefined ? !failed.size : !failed.has(id);
 }
 
 /* ============================================================
    取り直す
    リアルタイムが切れているあいだの変更は届きません。カレンダーは
    予定を自前で持っているので、他のデータとは別に取り直します。
+
+   まだ送れていない手元の変更は、取り直した内容で上書きしません。
+   自分が変えた項目を優先して重ね、そのまま送り直します
+   （触っていない項目は相手の内容を採る。reconcileEvents を参照）。
    ============================================================ */
 export async function calReload() {
     if (Array.isArray(state.settings.labels) && state.settings.labels.length) calSetLabels(state.settings.labels);
     if (Array.isArray(state.settings.members) && state.settings.members.length) calSetMembers(state.settings.members);
 
+    let rows;
     try {
-        events = await loadEvents();
+        // 読んでいる間に保存や相手の変更があると、読めた内容はもう古い。読み直す
+        for (let i = 0; i < 3; i++) {
+            const seen = calTouch;
+            rows = await loadEvents();
+            if (seen === calTouch) break;
+        }
         calEventsReady = true;
     } catch (e) {
         console.warn('予定を取り直せませんでした', e);
         return;
     }
+    const r = reconcileEvents(events, calSnapshot, rows.map(calNormalize));
+    events = r.events;
     calNormalizeAll();
-    calRemember();          // 取り直したものを「保存済み」として覚え直す
+    // サーバーにある内容だけを「保存済み」として覚え直す
+    calSnapshot.clear();
+    r.snapshot.forEach((json, id) => calSnapshot.set(id, json));
+    calTouch++;
     renderCalendar();
     if (calSheetEvId || (calSheetMode === 'day' && calSheetDate)) calRenderSheet();
     calScheduleReminders();
+
+    if (!r.dirty) return;
+    const ok = await calPersist();
+    if (ok && r.revived.length) calToastRevived(r.revived[0]);
+}
+
+function calToastRevived(ev) {
+    showToast('「' + ev.title + '」は相手が削除しましたが、まだ送れていなかった変更があるので残しました', 6000);
 }
 
 /* ============================================================
@@ -2057,14 +2165,22 @@ export async function calReload() {
    ============================================================ */
 export function calApplyRemote(type, row) {
   if (!row || !row.id) return;
+  calTouch++;
+  // 取り直しと同じ方針で、まだ送れていない手元の変更は残す
   const i = events.findIndex(e => e.id === row.id);
+  const base = calSnapshot.get(row.id);
+  const unsaved = i !== -1 && stableJson(events[i]) !== base;
   if (type === 'DELETE') {
-    if (i !== -1) events.splice(i, 1);
     calSnapshot.delete(row.id);
+    if (unsaved) calToastRevived(events[i]);
+    else if (i !== -1) events.splice(i, 1);
   } else {
     const ev = calNormalize(row.data);
-    if (i === -1) events.push(ev); else events[i] = ev;
-    calSnapshot.set(ev.id, JSON.stringify(ev));
+    calSnapshot.set(ev.id, stableJson(ev));
+    if (unsaved) events[i] = calNormalize(mergeEvent(base === undefined ? null : JSON.parse(base), events[i], ev));
+    else if (i !== -1) events[i] = ev;
+    else if (base === undefined) events.push(ev);
+    // 残りは、手元で消したがまだ送れていない予定。よみがえらせない
   }
   renderCalendar();
   if (calSheetEvId || (calSheetMode === 'day' && calSheetDate)) calRenderSheet();
@@ -2098,8 +2214,9 @@ export async function initCalendar() {
   }
   // ギャラリーで写真を消すとき、予定がまだ使っているファイルは残してもらう
   setPhotoUsageCheck(p => {
+      if (!calEventsReady) return true;   // 予定が読めていないので、使っているものとして残す
       const key = calPhotoFull(p);
-      return !!key && events.some(e => (e.photos || []).some(q => calPhotoFull(q) === key));
+      return !!key && calPhotoInUse(key);
   });
   calNormalizeAll();
   calRemember();
