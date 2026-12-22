@@ -194,3 +194,106 @@ export function sortOccurrences(a, b) {
   if (aa !== bb) return aa - bb;
   return minutesOf(a.ev.start) - minutesOf(b.ev.start);
 }
+
+/* ============================================================
+   リマインダー一覧に残すか
+   サーバーは10分おきに見にくるので、時刻を過ぎた瞬間に外すと、
+   見にくる前に消えて届きません。過ぎてからもしばらく残します
+   （二度送らないのはサーバー側の notify_log が担保します）。
+   ============================================================ */
+export const REMINDER_KEEP_MS = 60 * 60 * 1000;
+
+/** fire: 知らせる時刻(ms) / now: いま(ms) / ev: その予定 */
+export function keepReminder(fire, now, ev) {
+  if (!Number.isFinite(fire)) return false;
+  if (fire > now) return true;
+  if (now - fire >= REMINDER_KEEP_MS) return false;
+  // 時刻が過ぎてから作った・変えた予定は、いまさら知らせない。
+  // 作成・変更の時刻が無い古い予定は、残すほうに倒す
+  return ![ev && ev.createdAt, ev && ev.updatedAt].some(t => Date.parse(t || '') > fire);
+}
+
+/* ============================================================
+   未保存の変更と、サーバーの内容を合わせる
+   方針: 自分の未保存分を優先する。ただし優先するのは自分が
+   変えた項目だけで、触っていない項目は相手の内容を採ります。
+   ============================================================ */
+
+/** キーの順番によらない JSON。jsonb は保存するとキーの順番が変わる */
+export function stableJson(v) {
+  if (Array.isArray(v)) return '[' + v.map(x => stableJson(x) ?? 'null').join(',') + ']';
+  if (v && typeof v === 'object') {
+    return '{' + Object.keys(v).sort().filter(k => v[k] !== undefined)
+      .map(k => JSON.stringify(k) + ':' + stableJson(v[k])).join(',') + '}';
+  }
+  return JSON.stringify(v);
+}
+
+// ふたりが別々に足していくもの。丸ごと置きかえず、増減だけを合わせる
+const LIST_KEYS = ['comments', 'photos', 'exdates'];
+
+function mergeList(base, mine, theirs) {
+  const arr = x => (Array.isArray(x) ? x : []);
+  const b = new Set(arr(base).map(stableJson));
+  const m = new Set(arr(mine).map(stableJson));
+  const t = new Set(arr(theirs).map(stableJson));
+  return [
+    ...arr(theirs).filter(x => !(b.has(stableJson(x)) && !m.has(stableJson(x)))),
+    ...arr(mine).filter(x => !b.has(stableJson(x)) && !t.has(stableJson(x)))
+  ];
+}
+
+/** base: 最後に保存できていた内容（無ければ null） / mine: 手元 / theirs: サーバー */
+export function mergeEvent(base, mine, theirs) {
+  const b = base || {};
+  const out = { ...theirs };
+  for (const k of new Set([...Object.keys(b), ...Object.keys(mine)])) {
+    if (stableJson(mine[k]) === stableJson(b[k])) continue;   // 自分は触っていない
+    if (LIST_KEYS.includes(k)) out[k] = mergeList(b[k], mine[k], theirs[k]);
+    else if (mine[k] === undefined) delete out[k];
+    else out[k] = mine[k];
+  }
+  return out;
+}
+
+/**
+ * 取り直した rows に、手元の未保存分を重ねる。
+ * snapshot は「最後に保存できていた内容」（id → stableJson）。
+ * 返り値の dirty が true なら、まだ送るものが残っている。
+ * revived は、相手が消したが未保存の変更があるので残した予定。
+ */
+export function reconcileEvents(events, snapshot, rows) {
+  const local = new Map(events.map(e => [e.id, e]));
+  const onServer = new Set(rows.map(r => r.id));
+  const next = [];
+  const saved = new Map();
+  const revived = [];
+  let dirty = false;
+
+  for (const row of rows) {
+    const rowJson = stableJson(row);
+    const base = snapshot.get(row.id);
+    const mine = local.get(row.id);
+    saved.set(row.id, rowJson);
+    if (!mine) {
+      // 保存済みだったのに手元に無い＝まだ送れていない削除
+      if (base !== undefined) dirty = true;
+      else next.push(row);
+    } else if (stableJson(mine) === base) {
+      next.push(row);
+    } else {
+      const merged = mergeEvent(base === undefined ? null : JSON.parse(base), mine, row);
+      if (stableJson(merged) !== rowJson) dirty = true;
+      next.push(merged);
+    }
+  }
+  for (const ev of events) {
+    if (onServer.has(ev.id)) continue;
+    const base = snapshot.get(ev.id);
+    if (stableJson(ev) === base) continue;   // 変更なし＝相手が消した
+    next.push(ev);
+    dirty = true;
+    if (base !== undefined) revived.push(ev);
+  }
+  return { events: next, snapshot: saved, dirty, revived };
+}
