@@ -1839,9 +1839,11 @@
         }
 
         .cal-lbl-color {
-            flex: 0 0 30px;
-            width: 30px;
-            height: 30px;
+            /* ボタン共通の min-height: 32px より小さくすると縦長になる */
+            flex: 0 0 32px;
+            width: 32px;
+            height: 32px;
+            box-sizing: border-box;
             border-radius: 50%;
             border: 2px solid #fff;
             box-shadow: 0 0 0 1px #eddde2;
@@ -1895,6 +1897,7 @@
         }
 
         .cal-lbl-palette {
+            box-sizing: border-box;
             flex: 1 0 100%;
             display: grid;
             grid-template-columns: repeat(8, 1fr);
@@ -2035,6 +2038,7 @@
         }
 
         .cal-emoji-palette {
+            box-sizing: border-box;
             flex: 1 0 100%;
             display: grid;
             grid-template-columns: repeat(10, 1fr);
@@ -2238,7 +2242,8 @@
         .cal-pv-nav {
             position: absolute;
             top: 50%;
-            transform: translateY(-50%);
+            /* transform だと、押したときの scale に上書きされて位置が跳ねる */
+            translate: 0 -50%;
             width: 42px;
             height: 42px;
             border: none;
@@ -2601,7 +2606,7 @@ header {
 .photo-nav {
     position: absolute;
     top: 50%;
-    transform: translateY(-50%);
+    translate: 0 -50%;   /* 押したときの transform: scale と両立させる */
     background: rgba(255, 255, 255, .9);
     border: none;
     border-radius: 50%;
@@ -3080,6 +3085,13 @@ button {
     font-size: 11px;
     color: #8a7d80;
     margin: 0 6px 4px;
+}
+
+/* 親の .chat-group は子を中身の幅まで縮める（align-items）ので、
+   ここで幅いっぱいに戻す。戻さないと、吹き出しの max-width の % が
+   縮んだ幅を基準にしてしまい、短い文でも折り返す */
+.chat-line-wrap {
+    width: 100%;
 }
 
 /* 吹き出しと時刻の並び */
@@ -5307,7 +5319,7 @@ body.in-game .love-header-btn { display: inline-flex; }
     position: absolute;
     top: 50%;
     right: 6px;
-    transform: translateY(-50%);
+    translate: 0 -50%;   /* 押したときの transform: scale と両立させる */
     width: 32px;
     height: 32px;
     min-height: 32px;
@@ -5860,16 +5872,16 @@ button.list-row { cursor: pointer; }
         box-sizing: border-box;
     }
 
+    /* 中央寄せに transform を使うと、開くときのアニメーションに上書きされて横へずれる */
     .cal-sheet-panel {
-        left: 50%;
-        right: auto;
+        left: 0;
+        right: 0;
         bottom: 24px;
+        margin: 0 auto;
         width: min(560px, calc(100% - 32px));
         max-height: 86dvh;
         border-radius: 24px;
         padding: 18px 24px 28px;
-        transform: translateX(-50%);
-        animation: none;
         box-sizing: border-box;
     }
 
@@ -6299,6 +6311,12 @@ button:active, [role="button"]:active {
 .cal-sheet.active .cal-sheet-panel {
     animation: sheetUp 320ms var(--ease-spring);
 }
+/* 768px以上は浮いたダイアログなので、モーダルと同じ出方にする */
+@media (min-width: 768px) {
+    .cal-sheet.active .cal-sheet-panel {
+        animation: modalIn var(--dur-enter) var(--ease-spring);
+    }
+}
 .cal-sheet-panel { overscroll-behavior: contain; }
 .modal-content { overscroll-behavior: contain; }
 
@@ -6675,8 +6693,9 @@ button:active, [role="button"]:active {
 }
 
 .cal-chip {
-    min-height: 34px;
-    padding: 6px 11px;
+    box-sizing: border-box;
+    min-height: 40px;
+    padding: 6px 12px;
     font-size: 12.5px;
 }
 
@@ -6762,34 +6781,35 @@ button:active, [role="button"]:active {
     }
 
     /* カレンダーの操作列を2段に分け、年月と表示切替を窮屈にしない */
+    /* 下の余白は、右下の＋（FAB）が最後のカードに重ならない高さ */
     .cal-card {
-        padding: 10px 10px calc(var(--space-6) + 64px);
+        padding: 4px 10px calc(var(--space-6) + 64px);
     }
 
     .cal-toolbar {
         display: grid;
-        grid-template-columns: minmax(0, 1fr) auto;
+        grid-template-columns: auto minmax(0, 1fr) auto;
         grid-template-areas:
-            "nav nav"
-            "seg today";
+            "nav nav nav"
+            "seg filter today";
         align-items: center;
         column-gap: 8px;
-        row-gap: 8px;
+        row-gap: 4px;
         min-height: 0;
         padding-right: 0;
-        margin-bottom: 10px;
+        margin-bottom: 8px;
     }
 
     .cal-nav {
         grid-area: nav;
         justify-content: flex-start;
         min-width: 0;
-        margin-right: 88px;
+        margin-right: 48px;
     }
 
     .cal-nav button {
         width: 38px;
-        height: 42px;
+        height: 40px;
         font-size: 22px;
     }
 
@@ -6815,23 +6835,24 @@ button:active, [role="button"]:active {
     .cal-today-btn {
         grid-area: today;
         justify-self: end;
-        height: 38px;
+        height: 36px;
         padding: 0 13px;
         font-size: 13.5px;
     }
 
-    .cal-chips {
-        gap: 7px;
-        padding: 1px 1px 7px;
-        margin-bottom: 3px;
+    /* 「次の練習」は1行。入りきらないジャンルは、押して開いた詳細で見る */
+    .dance-strip {
+        min-height: 40px;
+        padding: 0;
     }
 
     .dance-strip-text {
-        font-size: 14px;
+        font-size: 13.5px;
         line-height: 1.45;
-        white-space: normal;
-        overflow: visible;
-        text-overflow: clip;
+    }
+
+    .dance-until {
+        flex: 0 0 auto;
     }
 
     .dance-row {
@@ -6844,30 +6865,33 @@ button:active, [role="button"]:active {
         font-size: 12.5px;
     }
 
-    /* 月表示：曜日・日付・予定名を一段大きく */
+    /* 月表示：最初の画面に5週ぶん入るよう、余白だけ詰める（文字は小さくしない）。
+       1週の高さ（予定の段を除く）は 28＋1＋3＋1＝33px。
+       calendar.js の calFitLanes がこの値で段数を決めるので、変えるときは揃える */
     .cal-dow {
-        margin-bottom: 3px;
+        margin-bottom: 2px;
     }
 
     .cal-dow div {
-        padding: 6px 0 4px;
+        padding: 4px 0 3px;
         font-size: 11.5px;
         line-height: 1.3;
     }
 
     .cal-week {
-        padding-bottom: 5px;
+        padding-bottom: 3px;
     }
 
     .cal-daycell {
-        padding: 6px 0 3px;
+        padding: 3px 0 1px;
     }
 
     .cal-daynum {
-        min-width: 26px;
-        height: 26px;
+        min-width: 24px;
+        height: 24px;
         font-size: 13.5px;
         line-height: 1;
+        vertical-align: top;
     }
 
     /* 祝日名はマスを圧迫するので、スマホでは日付の色で示す */
@@ -6876,7 +6900,7 @@ button:active, [role="button"]:active {
     }
 
     .cal-lanes {
-        margin-top: 2px;
+        margin-top: 1px;
     }
 
     /* 誰の予定かは選択日パネルで分かるので、スマホの月表示では
@@ -6896,7 +6920,6 @@ button:active, [role="button"]:active {
     .cal-daypanel {
         margin-top: 16px;
         padding-top: 14px;
-        padding-bottom: 72px;
     }
 
     .cal-daypanel-head {
@@ -7239,4 +7262,207 @@ button:active, [role="button"]:active {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+}
+
+/* ---------- 予定タブ：絞り込み・次の予定・＋ボタンの出し分け ---------- */
+/* 768px以上はチップを直接並べるので、開け閉めの部品は出さない */
+.cal-filter-btn,
+.cal-filters-head,
+.cal-filters-close {
+    display: none;
+}
+
+@media (max-width: 767px) {
+    .cal-filter-btn {
+        grid-area: filter;
+        justify-self: end;
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        height: 36px;
+        padding: 0 11px;
+        border: 1px solid var(--color-border);
+        border-radius: 999px;
+        background: var(--color-surface);
+        color: var(--color-text-secondary);
+        font-size: 13px;
+        font-weight: 700;
+        white-space: nowrap;
+        cursor: pointer;
+    }
+
+    .cal-filter-btn svg {
+        flex: 0 0 16px;
+        width: 16px;
+        height: 16px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 2;
+        stroke-linecap: round;
+    }
+
+    .cal-filter-btn[aria-expanded="true"] {
+        background: var(--color-surface-muted);
+        color: var(--color-text);
+    }
+
+    /* 絞り込み中 */
+    .cal-filter-btn.on {
+        border-color: var(--accent-line);
+        background: var(--color-accent-soft);
+        color: var(--color-accent);
+    }
+
+    .cal-filter-btn .n {
+        min-width: 18px;
+        height: 18px;
+        padding: 0 5px;
+        box-sizing: border-box;
+        border-radius: 999px;
+        background: var(--color-accent);
+        color: #fff;
+        font-size: 11px;
+        line-height: 18px;
+        text-align: center;
+    }
+
+    .cal-filters {
+        display: none;
+    }
+
+    .cal-filters.open {
+        display: block;
+        margin-bottom: 8px;
+        padding: 12px;
+        border-radius: var(--radius-md);
+        background: var(--color-surface-muted);
+    }
+
+    .cal-filters-head {
+        display: block;
+        margin-bottom: 8px;
+        color: var(--color-text-secondary);
+        font-size: 12px;
+        font-weight: 700;
+    }
+
+    .cal-filters .cal-chips {
+        flex-wrap: wrap;
+        gap: 8px;
+        overflow: visible;
+        margin-bottom: 14px;
+        padding: 0;
+    }
+
+    .cal-filters .cal-chip {
+        background: var(--color-surface);
+    }
+
+    .cal-filters-close {
+        display: block;
+        width: 100%;
+        height: 40px;
+        border: 1px solid var(--color-border);
+        border-radius: 999px;
+        background: var(--color-surface);
+        color: var(--color-text);
+        font-size: 13.5px;
+        font-weight: 700;
+        cursor: pointer;
+    }
+
+    /* 次の予定も1行に（高さ36px＋余白6px。calFitLanes の NEXT と揃える） */
+    .cal-next {
+        box-sizing: border-box;
+        height: 36px;
+        margin-bottom: 6px;
+        padding: 0 12px;
+        border-radius: 999px;
+    }
+
+    .cal-next .cd {
+        padding: 0;
+        background: none;
+        box-shadow: none;
+        white-space: nowrap;
+    }
+
+    .cal-next .cd b {
+        display: inline;
+        font-size: 13px;
+    }
+
+    .cal-next .cd span {
+        font-size: 12px;
+    }
+
+    .cal-next .tx {
+        display: flex;
+        align-items: baseline;
+        gap: 8px;
+    }
+
+    .cal-next .tx b {
+        flex: 0 1 auto;
+        min-width: 4em;
+        font-size: 13.5px;
+    }
+
+    .cal-next .tx span {
+        flex: 0 1 auto;
+        min-width: 0;
+        overflow: hidden;
+        font-size: 12px;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    /* スマホの＋は右下だけ。週表示では土日の列に重なるので、上の＋に替える */
+    .cal-head-tools {
+        top: 2px;
+        right: 6px;
+    }
+
+    .cal-new-badge {
+        top: 12px;
+        right: 54px;
+    }
+
+    .cal-head-tools [data-action="cal:add"] {
+        display: none;
+    }
+
+    body[data-cal-view="week"] .cal-head-tools [data-action="cal:add"] {
+        display: flex;
+    }
+
+    body[data-cal-view="week"] .cal-nav {
+        margin-right: 94px;
+    }
+
+    body[data-cal-view="week"] .cal-new-badge {
+        right: 100px;
+    }
+
+    body[data-tab="schedule"][data-cal-view="week"] .cal-fab {
+        display: none;
+    }
+
+    body[data-cal-view="week"] .cal-card {
+        padding-bottom: var(--space-4);
+    }
+}
+
+/* 幅の狭い端末では、絞り込みはアイコンと件数だけにする */
+@media (max-width: 359px) {
+    .cal-filter-btn .tx {
+        display: none;
+    }
+}
+
+/* タブレット・PC の＋は上だけ */
+@media (min-width: 768px) {
+    body[data-tab="schedule"] .cal-fab {
+        display: none;
+    }
 }
