@@ -80,6 +80,13 @@ function nextDay(data) {
   }) || null;
 }
 
+/** 「次の練習」の帯に出ている日付。無ければ null
+ *  （カレンダーが、同じ練習をもう一度出さないために使う） */
+export function danceNextDate() {
+  const day = nextDay(current);
+  return day ? day.date : null;
+}
+
 /* ---------- 取得 ---------- */
 
 /** 前回うまく取れた内容。通信できなくても、起動してすぐ出せるように */

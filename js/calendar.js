@@ -11,7 +11,7 @@ import { state, upsertEvent, deleteEventRow, loadEvents, saveSetting, addPhotos 
 import { uploadOnePhoto, photoUrl, renderGallery, setPhotoUsageCheck } from './photos.js';
 import { showToast, showError, confirmDialog, isEnter } from './util.js';
 import { registerActions } from './actions.js';
-import { danceMainTime } from './dance.js';
+import { danceMainTime, danceNextDate } from './dance.js';
 import { suggestTitles, titleKey } from './title-suggest.js';
 import {
   WEEK_START as CAL_WEEK_START,
@@ -210,6 +210,7 @@ let calSearch = '';
 let calSearchOpen = false;
 let calLabelFilter = [];
 let calMemberFilter = [];
+let calFilterOpen = false;   // スマホの「絞り込み」パネルを開いているか
 let editingEventId = null;
 let editingEventIndex = null; // 旧コード互換
 let calSheetEvId = null;
@@ -434,6 +435,13 @@ function calRenderShell() {
         h += '<button class="' + (calView === v ? 'on' : '') + '" data-act="view" data-arg="' + v + '">' + nm + '</button>';
     });
     h += '</div>';
+    // スマホだけに出す入口。768px以上では下のチップを直接並べます（CSS で切りかえ）
+    const filters = calLabelFilter.length + calMemberFilter.length;
+    h += '<button type="button" class="cal-filter-btn' + (filters ? ' on' : '') + '" id="calFilterBtn" data-act="filters" ' +
+        'aria-expanded="' + calFilterOpen + '" aria-controls="calFilters" ' +
+        'aria-label="絞り込み' + (filters ? '（' + filters + '件選択中）' : '') + '">' +
+        '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M7 12h10M10 17h4"/></svg>' +
+        '<span class="tx">絞り込み</span>' + (filters ? '<span class="n">' + filters + '</span>' : '') + '</button>';
     h += '<button class="cal-today-btn" data-act="today">今日</button>';
     h += '</div>';
 
@@ -443,6 +451,8 @@ function calRenderShell() {
             '<span data-act="closesearch" style="cursor:pointer;color:#6b5d61;">✕</span></div>';
     }
 
+    h += '<div class="cal-filters' + (calFilterOpen ? ' open' : '') + '" id="calFilters">';
+    h += '<div class="cal-filters-head">ラベル</div>';
     h += '<div class="cal-chips">';
     h += '<div class="cal-chip ' + (calLabelFilter.length === 0 ? 'on' : '') + '" data-act="label" data-arg="__all">すべて</div>';
     calLabels.forEach(l => {
@@ -454,6 +464,7 @@ function calRenderShell() {
     h += '</div>';
 
     // 誰の予定かで絞り込む
+    h += '<div class="cal-filters-head">だれの予定</div>';
     h += '<div class="cal-chips cal-chips-member">';
     h += '<div class="cal-chip ' + (calMemberFilter.length === 0 ? 'on' : '') + '" data-act="member" data-arg="__all">👥 みんな</div>';
     calMembers.forEach(m => {
@@ -462,6 +473,8 @@ function calRenderShell() {
             '<span class="cal-av" style="background:' + m.color + '">' + esc(m.emoji) + '</span>' + esc(m.name) + '</div>';
     });
     h += '<div class="cal-chip cal-chip-edit" data-act="editmembers">⚙️ メンバー</div>';
+    h += '</div>';
+    h += '<button type="button" class="cal-filters-close" data-act="filters">閉じる</button>';
     h += '</div>';
 
     h += calRenderNextBanner();
@@ -499,10 +512,13 @@ function renderHomeNext() {
 function calRenderNextBanner() {
     if (calSearch) return '';
     const today = calToday();
+    // すぐ上の「次の練習」の帯と同じ予定なら出さない。
+    // 今日のもう終わった練習は、帯と同じく「次」に数えません
+    const nextDance = danceNextDate();
     const occ = calOccurrences(today, calYmd(calAdd(new Date(), 400)))
-        .filter(o => o.eYmd >= today)
+        .filter(o => o.eYmd >= today && !(o.ev.dance && (!nextDance || o.sYmd < nextDance)))
         .sort((a, b) => a.sYmd < b.sYmd ? -1 : a.sYmd > b.sYmd ? 1 : calMin(a.ev.start) - calMin(b.ev.start))[0];
-    if (!occ) return '';
+    if (!occ || occ.ev.dance) return '';
     const d = Math.max(0, calDiff(today, occ.sYmd));
     const cd = d === 0 ? 'TODAY' : d === 1 ? '明日' : d;
     const sub = d === 0 || d === 1 ? '' : '日後';
@@ -521,6 +537,7 @@ function renderCalendar() {
     const container = document.getElementById('calendarContainer');
     if (!container) return;
     calNormalizeAll();
+    document.body.dataset.calView = calView;   // ＋ボタンの出し分け（CSS）に使う
     container.innerHTML = calRenderShell();
     calRenderBody();
     calBindContainer(container);
@@ -537,6 +554,26 @@ function calRenderBody() {
 }
 
 /* ---------- 月ビュー ---------- */
+const CAL_PHONE = window.matchMedia('(max-width: 767px)');
+/** スマホで、最初の画面に5週ぶん入る段数を選ぶ（4段→最少2段）。
+ *  入りきらない予定は「+n」になり、日付を押すと下の一覧で全部見られます。
+ *  予定タブが隠れている間にも描くので、カレンダー自体の位置は測らず、
+ *  いつも出ているヘッダーと下部タブの高さから見積もります。
+ *  weekLanes は各週に必要な段数。数字は styles.css のスマホ用の値と揃えること */
+function calFitLanes(weekLanes, LH) {
+    if (!CAL_PHONE.matches) return 4;
+    const size = sel => { const el = document.querySelector(sel); return el ? el.offsetHeight : 60; };
+    const TOP = 168;    // 練習の帯・操作列2段・曜日の行
+    const NEXT = document.querySelector('#calendarContainer .cal-next') ? 42 : 0;
+    const WEEK = 33;    // 日付の数字と余白（予定の段を除いた1週の高さ）
+    const room = window.innerHeight - size('body > header') - size('.tab-bar') - TOP - NEXT;
+    for (let n = 4; n > 2; n--) {
+        const need = weekLanes.slice(0, 5).reduce((sum, used) =>
+            sum + WEEK + (used ? Math.min(used, n) * LH + (used > n ? 16 : 0) : 18), 0);
+        if (need <= room) return n;
+    }
+    return 2;
+}
 function calLayoutLanes(items, weekStartYmd) {
     const lanes = [];
     const res = [];
@@ -563,19 +600,24 @@ function calRenderMonth() {
     const gridEnd = calAdd(last, 6 - calCol(last));
     const weeks = (calDiff(calYmd(gridStart), calYmd(gridEnd)) + 1) / 7;
     const occs = calOccurrences(calYmd(gridStart), calYmd(gridEnd));
-    const maxLanes = 4;   // フルブリード化で横幅が増えたぶん、1段多く出す
     // 予定1件の高さ。以前は 17px（1行）で、マスの幅（約50px）から絵文字と
     // 色の点を引くと、名前が1〜2文字しか見えませんでした。2行まで折り返します
     const LH = 30;
     const today = calToday();
 
-    // 1周目：各週のレーンを計算して行の高さを揃える
-    const rows = [];
+    // 1周目：各週のレーンを計算して、段数と行の高さを決める
+    const laid = [];
     for (let w = 0; w < weeks; w++) {
         const ws = calAdd(gridStart, w * 7);
         const wsY = calYmd(ws);
         const weY = calYmd(calAdd(ws, 6));
-        const placed = calLayoutLanes(occs.filter(o => !(o.eYmd < wsY || o.sYmd > weY)), wsY);
+        laid.push({ ws, wsY, placed: calLayoutLanes(occs.filter(o => !(o.eYmd < wsY || o.sYmd > weY)), wsY) });
+    }
+    const maxLanes = calFitLanes(
+        laid.map(l => l.placed.reduce((a, p) => Math.max(a, p.lane + 1), 0)), LH);
+    const rows = [];
+    for (let w = 0; w < weeks; w++) {
+        const { ws, wsY, placed } = laid[w];
         const overflowCount = [0, 0, 0, 0, 0, 0, 0];
         placed.filter(p => p.lane >= maxLanes).forEach(p => {
             for (let c = p.col; c <= p.endCol; c++) overflowCount[c]++;
@@ -893,6 +935,7 @@ function calHandleAct(t) {
     else if (act === 'listmore') calListMore();
     else if (act === 'view') calSetView(arg);
     else if (act === 'label') calToggleLabel(arg);
+    else if (act === 'filters') calToggleFilters();
     else if (act === 'closesearch') { calSearchOpen = false; calSearch = ''; renderCalendar(); }
     else if (act === 'editlabels') openLabelModal();
     else if (act === 'editmembers') openMemberModal();
@@ -904,7 +947,7 @@ function calHandleAct(t) {
     else if (act === 'dayjump') { calCursor = calParse(arg); renderCalendar(); openDaySheet(arg); }
     else if (act === 'add') openEventModal(arg);
     else if (act === 'ev') openEventDetail(arg, arg2);
-    else if (act === 'picklabel') calPickLabel(arg);
+    else if (act === 'picklabel') { calFormLabelByHand = true; calPickLabel(arg); }
     else if (act === 'picktitle') calPickTitle(Number(arg));
     else if (act === 'formmember') calToggleFormMember(arg);
     else if (act === 'formdow') calToggleFormDow(Number(arg));
@@ -975,6 +1018,17 @@ function calListMore() {
     calListDays = Math.min(365, calListDays + CAL_LIST_STEP_DAYS);
     renderCalendar();
 }
+/** 絞り込みパネルの開け閉め。中身は変わらないので描き直さず、
+ *  フォーカスはボタンに残します */
+function calToggleFilters() {
+    calFilterOpen = !calFilterOpen;
+    const panel = document.getElementById('calFilters');
+    const btn = document.getElementById('calFilterBtn');
+    if (panel) panel.classList.toggle('open', calFilterOpen);
+    if (!btn) return;
+    btn.setAttribute('aria-expanded', String(calFilterOpen));
+    if (!calFilterOpen) btn.focus({ preventScroll: true });
+}
 function calToggleMemberFilter(id) {
     if (id === '__all') calMemberFilter = [];
     else {
@@ -1014,10 +1068,14 @@ function onDateClick(ds) { selectedDate = ds; renderCalendar(); }
 
 /* ---------- 予定フォーム ---------- */
 let calFormLabel = 'rose';
+let calFormLabelByHand = false;   // ラベルを手で選んだか（選んだあとは候補で変えない）
 function calFillLabelSwatches() {
     const box = document.getElementById('eventLabelBox');
     if (!box) return;
-    if (!calLabels.some(l => l.key === calFormLabel)) calFormLabel = calLabels[0].key;
+    if (!calLabels.some(l => l.key === calFormLabel)) {
+        calFormLabel = calLabels[0].key;
+        calFormLabelByHand = false;   // 選んだラベルが消されたので、選び直し
+    }
     box.innerHTML = calLabels.map(l =>
         '<div class="sw ' + (l.key === calFormLabel ? 'on' : '') + '" title="' + esc(l.name) +
         '" style="background:' + l.color + '" data-act="picklabel" data-arg="' + esc(l.key) + '"></div>'
@@ -1065,8 +1123,8 @@ function calPickTitle(i) {
     const input = document.getElementById('eventTitleInput');
     input.blur();   // 変換中の文字を確定させ、キーボードも閉じる
     input.value = s.title;
-    // 消されたラベルなら、いまの選択のままにする
-    if (calLabels.some(l => l.key === s.last.label)) calPickLabel(s.last.label);
+    // 手で選んだラベルは変えない。消されたラベルのときも、いまの選択のままにする
+    if (!calFormLabelByHand && calLabels.some(l => l.key === s.last.label)) calPickLabel(s.last.label);
     // 場所は空のときだけ。前の候補が入れたままの場所は、選び直しなら入れかえる
     const place = document.getElementById('eventLocationInput');
     if (!place.value.trim() || place.value === calSuggestPlace) {
@@ -1172,6 +1230,7 @@ function openEventModal(dateStr) {
     document.getElementById('eventUntil').value = '';
     document.getElementById('eventMonthlyMode').value = 'date';
     calFormLabel = calLabels[0].key;
+    calFormLabelByHand = false;
     calFormMembers = [calMyMemberId()];   // 自分を初期選択
     calFormDows = [calParse(d).getDay()];
     calSuggestPlace = '';
@@ -2282,6 +2341,8 @@ export async function initCalendar() {
   if (repeatSel) repeatSel.addEventListener('change', calFillRepeatOptions);
   const allDay = document.getElementById('eventAllDay');
   if (allDay) allDay.addEventListener('change', calToggleAllDay);
+  // 画面の回転などでスマホ幅をまたいだら、月表示の段数を決め直す
+  if (CAL_PHONE.addEventListener) CAL_PHONE.addEventListener('change', renderCalendar);
 }
 
 export { renderCalendar };
